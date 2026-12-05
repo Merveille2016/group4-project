@@ -1,31 +1,36 @@
-const express = require('express');
+require('dotenv').config();
+
 const mongoose = require('mongoose');
-const cors = require('cors');
-require('dotenv').config(); // Loads variables from your .env file
+const { MongoStore } = require('connect-mongo');
+const config = require('./config');
+const { createApp } = require('./app');
+const { pendingMigrations } = require('./migrations/runner');
 
-const app = express();
+async function main() {
+  await mongoose.connect(process.env.MONGO_URI);
+  console.log('✅ SUCCESS: Connected to MongoDB Atlas!');
+  console.log('Database Name:', mongoose.connection.db.databaseName);
 
-// Middleware (allows frontend to talk to backend, and allows JSON data)
-app.use(cors());
-app.use(express.json());
+  const pending = await pendingMigrations(mongoose.connection.db);
+  if (pending.length > 0) {
+    console.warn(`⚠️  ${pending.length} database migration(s) not applied yet: ${pending.join(', ')}`);
+    console.warn('   Run `npm run migrate` to apply them.');
+  }
 
-// A simple test route to make sure the server is working
-app.get('/', (req, res) => {
-  res.send('UniGuide Cameroon Backend is running! 🚀');
-});
-
-// Connect to MongoDB
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => {
-    console.log('✅ SUCCESS: Connected to MongoDB Atlas!');
-    console.log('Database Name:', mongoose.connection.db.databaseName);
-    
-    // Start the server ONLY after MongoDB connects successfully
-    apcdp.listen(process.env.PORT, () => {
-      console.log(`🚀 Server is running on http://localhost:${process.env.PORT}`);
-    });
-  })
-  .catch((error) => {
-    console.error('❌ FAILED to connect to MongoDB:');
-    console.error(error.message);
+  const app = createApp({
+    sessionStore: MongoStore.create({ mongoUrl: process.env.MONGO_URI, collectionName: 'sessions' }),
   });
+
+  console.log(`✅ CORS CONFIGURED: Only allowing ${config.clientUrls.join(', ')}`);
+
+  const PORT = process.env.PORT || 5000;
+  app.listen(PORT, () => {
+    console.log(`🚀 Server is running on http://localhost:${PORT}`);
+  });
+}
+
+main().catch((error) => {
+  console.error('❌ FAILED to start the server:');
+  console.error(error.message);
+  process.exit(1);
+});
