@@ -25,14 +25,15 @@ describe('migration runner', () => {
       '002-auth-token-collections',
       '003-two-factor',
       '005-tracking-events',
+      '006-daily-stats',
     ]);
   });
 
   test('applies pending migrations once and records them', async () => {
-    expect(await pendingMigrations(db)).toHaveLength(4);
+    expect(await pendingMigrations(db)).toHaveLength(5);
 
     expect(await migrateUp(db)).toEqual([
-      '001-admin-security-fields', '002-auth-token-collections', '003-two-factor', '005-tracking-events',
+      '001-admin-security-fields', '002-auth-token-collections', '003-two-factor', '005-tracking-events', '006-daily-stats',
     ]);
     expect(await pendingMigrations(db)).toEqual([]);
     expect(await migrateUp(db)).toEqual([]);
@@ -43,8 +44,9 @@ describe('migration runner', () => {
 
   test('migrateDown reverts the most recent migration only', async () => {
     await migrateUp(db);
+    expect(await migrateDown(db)).toBe('006-daily-stats');
+    expect(await pendingMigrations(db)).toEqual(['006-daily-stats']);
     expect(await migrateDown(db)).toBe('005-tracking-events');
-    expect(await pendingMigrations(db)).toEqual(['005-tracking-events']);
     expect(await migrateDown(db)).toBe('003-two-factor');
     expect(await migrateDown(db)).toBe('002-auth-token-collections');
     expect(await migrateDown(db)).toBe('001-admin-security-fields');
@@ -125,6 +127,7 @@ describe('002-auth-token-collections', () => {
     await migrateDown(db);
     await migrateDown(db);
     await migrateDown(db);
+    await migrateDown(db);
     const names = (await db.listCollections().toArray()).map((c) => c.name);
     expect(names).not.toContain('refreshtokens');
     expect(names).not.toContain('passwordresettokens');
@@ -156,6 +159,7 @@ describe('003-two-factor', () => {
     await migrateUp(db);
     await migrateDown(db);
     await migrateDown(db);
+    await migrateDown(db);
 
     const admin = await db.collection('admins').findOne({ email: 'old@uniguide.cm' });
     expect(admin).not.toHaveProperty('twoFactorEnabled');
@@ -179,7 +183,23 @@ describe('005-tracking-events', () => {
   test('down drops the tracking collection', async () => {
     await migrateUp(db);
     await migrateDown(db);
+    await migrateDown(db);
     const names = (await db.listCollections().toArray()).map((c) => c.name);
     expect(names).not.toContain('trackingevents');
+  });
+});
+
+describe('006-daily-stats', () => {
+  test('creates the summary collection with one row per day', async () => {
+    await migrateUp(db);
+    const keys = (await db.collection('dailystats').indexes()).map((i) => ({ key: i.key, unique: i.unique }));
+    expect(keys).toEqual(expect.arrayContaining([{ key: { day: 1 }, unique: true }]));
+  });
+
+  test('down drops the summary collection', async () => {
+    await migrateUp(db);
+    await migrateDown(db);
+    const names = (await db.listCollections().toArray()).map((c) => c.name);
+    expect(names).not.toContain('dailystats');
   });
 });

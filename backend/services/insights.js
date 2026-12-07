@@ -659,11 +659,13 @@ async function busiest(range, { timeZone = config.tracking.timeZone } = {}) {
   });
 
   const series = [...buckets.values()].map((b) => ({ ...b, visitors: b.visitors.size }));
+  return { timeZone, bucket, ...peaks(series, hours, weekdays) };
+}
+
+function peaks(series, hours, weekdays) {
   const top = series.reduce((best, b) => (b.visits > (best?.visits || 0) ? b : best), null);
   const busiestOf = (counts) => (Math.max(...counts) > 0 ? counts.indexOf(Math.max(...counts)) : null);
   return {
-    timeZone,
-    bucket,
     series,
     busiest: top && { start: top.start, visits: top.visits },
     hours,
@@ -675,5 +677,5 @@ async function busiest(range, { timeZone = config.tracking.timeZone } = {}) {
 
 module.exports = {
   SCHOOL_PAGE, rangeFor, overview, pageTimes, sectionTimes, searches, frustration, problemPages, funnels, signupTiming,
-  fields, schools, busiest,
+  fields, schools, busiest, peaks, localClock, weekOf,
 };

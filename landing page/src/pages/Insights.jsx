@@ -252,18 +252,72 @@ function ColumnChart({ title, items, ticks, tall = false }) {
   )
 }
 
-function BusiestPeriods({ report }) {
-  const { series, bucket } = report
-  const total = series.reduce((n, b) => n + b.visits, 0)
-  const unit = bucket === 'week' ? 'Week of ' : ''
-  const last = series.length - 1
+// How each kind of bucket is named in labels, readouts and the summary
+const BUCKETS = {
+  day: { column: 'Day', chart: 'Visits per day', tick: { day: 'numeric', month: 'short' }, long: { weekday: 'short', day: 'numeric', month: 'short' }, prefix: '' },
+  week: { column: 'Week of', chart: 'Visits per week', tick: { day: 'numeric', month: 'short' }, long: { weekday: 'short', day: 'numeric', month: 'short' }, prefix: 'Week of ' },
+  month: { column: 'Month', chart: 'Visits per month', tick: { month: 'short', year: '2-digit' }, long: { month: 'long', year: 'numeric' }, prefix: '' },
+}
 
-  const timeline = series.map((b) => ({
-    key: b.start,
-    label: dayLabel(b.start),
-    value: b.visits,
-    detail: `${unit}${dayLabel(b.start, { weekday: 'short', day: 'numeric', month: 'short' })}: ${plural(b.visits, 'visit')}, ${plural(b.visitors, 'visitor')}, ${plural(b.schoolViews, 'school view')}, ${plural(b.searches, 'search', 'searches')}`,
-  }))
+function BusiestPeriods({ report: pageReport }) {
+  const { logout } = useAuth()
+  const [yearly, setYearly] = useState(false)
+  const [year, setYear] = useState({ report: null, error: '' })
+
+  // The year view comes from the daily summaries; it is loaded once when first picked
+  useEffect(() => {
+    if (!yearly || year.report) return
+    let cancelled = false
+    insightReportRequest('busiest', 365)
+      .then((report) => { if (!cancelled) setYear({ report, error: '' }) })
+      .catch((err) => {
+        if (cancelled) return
+        if (err instanceof AuthError) logout('expired')
+        else setYear({ report: null, error: err.message })
+      })
+    return () => { cancelled = true }
+  }, [yearly, year.report, logout])
+
+  const report = yearly ? year.report : pageReport
+
+  return (
+    <section className="panel busiest-panel" aria-labelledby="busiest-title">
+      <div className="panel-heading">
+        <h2 id="busiest-title">Busiest periods</h2>
+        <label className="period-select">
+          <span className="visually-hidden">Range for busiest periods</span>
+          <select value={yearly ? 'year' : 'page'} onChange={(e) => setYearly(e.target.value === 'year')}>
+            <option value="page">Same as the page</option>
+            <option value="year">Last 12 months</option>
+          </select>
+        </label>
+      </div>
+      {report ? <BusiestCharts report={report} /> : (
+        <p className={year.error ? 'delete-error' : 'funnel-empty'} role={year.error ? 'alert' : undefined}>
+          {year.error || 'Loading the last 12 months...'}
+        </p>
+      )}
+    </section>
+  )
+}
+
+function BusiestCharts({ report }) {
+  const { series } = report
+  const names = BUCKETS[report.bucket]
+  const total = series.reduce((n, b) => n + b.visits, 0)
+  const last = series.length - 1
+  if (total === 0) return <p className="funnel-empty">No visits in this period.</p>
+
+  const timeline = series.map((b) => {
+    // Long ranges come from daily summaries, where unique visitors can't be added up
+    const counts = [plural(b.visits, 'visit'), b.visitors != null && plural(b.visitors, 'visitor'), plural(b.schoolViews, 'school view'), plural(b.searches, 'search', 'searches')]
+    return {
+      key: b.start,
+      label: dayLabel(b.start, names.tick),
+      value: b.visits,
+      detail: `${names.prefix}${dayLabel(b.start, names.long)}: ${counts.filter(Boolean).join(', ')}`,
+    }
+  })
   const hours = report.hours.map((n, h) => ({
     key: h,
     label: String(h).padStart(2, '0'),
@@ -271,52 +325,42 @@ function BusiestPeriods({ report }) {
     detail: `${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00: ${plural(n, 'visit')}`,
   }))
   const weekdays = report.weekdays.map((n, d) => ({ key: d, label: WEEKDAYS[d], value: n, detail: `${WEEKDAYS[d]}: ${plural(n, 'visit')}` }))
+  const busiestWhen = { day: 'on', week: 'week starting', month: 'month:' }[report.bucket]
 
   return (
-    <section className="panel busiest-panel" aria-labelledby="busiest-title">
-      <h2 id="busiest-title">Busiest periods</h2>
-      {total === 0 ? (
-        <p className="funnel-empty">No visits in the chosen period.</p>
-      ) : (
-        <>
-          <p className="funnel-summary">
-            <strong>{plural(total, 'visit')}</strong>, busiest {bucket === 'week' ? 'week starting' : 'on'} {dayLabel(report.busiest.start, { weekday: 'long', day: 'numeric', month: 'long' })}.
-            Times are in {report.timeZone} time.
-          </p>
-          <ColumnChart
-            title={bucket === 'week' ? 'Visits per week' : 'Visits per day'}
-            items={timeline}
-            ticks={[0, Math.floor(last / 2), last]}
-            tall
-          />
-          <div className="column-pair">
-            <ColumnChart title="By hour of the day" items={hours} ticks={[0, 6, 12, 18, 23]} />
-            <ColumnChart title="By day of the week" items={weekdays} ticks={[0, 1, 2, 3, 4, 5, 6]} />
-          </div>
-          <details className="column-table">
-            <summary>Show as a table</summary>
-            <div className="table-wrap">
-              <table className="school-table fields-table">
-                <thead>
-                  <tr><th>{bucket === 'week' ? 'Week of' : 'Day'}</th><th>Visits</th><th>Visitors</th><th>School views</th><th>Searches</th></tr>
-                </thead>
-                <tbody>
-                  {series.map((b) => (
-                    <tr key={b.start}>
-                      <td>{dayLabel(b.start, { weekday: 'short', day: 'numeric', month: 'short' })}</td>
-                      <td>{b.visits}</td>
-                      <td>{b.visitors}</td>
-                      <td>{b.schoolViews}</td>
-                      <td>{b.searches}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
-        </>
-      )}
-    </section>
+    <>
+      <p className="funnel-summary">
+        <strong>{plural(total, 'visit')}</strong>, busiest {busiestWhen} {dayLabel(report.busiest.start, report.bucket === 'month' ? names.long : { weekday: 'long', day: 'numeric', month: 'long' })}.
+        Times are in {report.timeZone} time.
+        {report.fromSummaries && ' Built from daily summaries, which start on the first day anything was tracked.'}
+      </p>
+      <ColumnChart title={names.chart} items={timeline} ticks={[0, Math.floor(last / 2), last]} tall />
+      <div className="column-pair">
+        <ColumnChart title="By hour of the day" items={hours} ticks={[0, 6, 12, 18, 23]} />
+        <ColumnChart title="By day of the week" items={weekdays} ticks={[0, 1, 2, 3, 4, 5, 6]} />
+      </div>
+      <details className="column-table">
+        <summary>Show as a table</summary>
+        <div className="table-wrap">
+          <table className="school-table fields-table">
+            <thead>
+              <tr><th>{names.column}</th><th>Visits</th><th>Visitors</th><th>School views</th><th>Searches</th></tr>
+            </thead>
+            <tbody>
+              {series.map((b) => (
+                <tr key={b.start}>
+                  <td>{dayLabel(b.start, names.long)}</td>
+                  <td>{b.visits}</td>
+                  <td>{b.visitors ?? '–'}</td>
+                  <td>{b.schoolViews}</td>
+                  <td>{b.searches}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </>
   )
 }
 

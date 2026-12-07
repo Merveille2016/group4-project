@@ -42,6 +42,14 @@ describe('GET /api/admin/insights/:report', () => {
     }
   });
 
+  test('the busiest report can go back a year using the daily summaries', async () => {
+    const agent = await loggedIn();
+    const res = await agent.get('/api/admin/insights/busiest?days=365').expect(200);
+    expect(res.body).toMatchObject({ days: 365, bucket: 'month', fromSummaries: true });
+    await agent.get('/api/admin/insights/busiest?days=367').expect(400);
+    await agent.get('/api/admin/insights/funnels?days=365').expect(400);
+  });
+
   test('sections can be filtered by page', async () => {
     const agent = await loggedIn();
     const section = (path, name) => ({ ...pageView(path, 'session-1'), type: 'section_view', data: { section: name } });
