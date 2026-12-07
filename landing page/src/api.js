@@ -110,3 +110,19 @@ export async function registerRequest(name, email, password) {
     throw err
   }
 }
+
+export function universitiesRequest() {
+  return request('/api/universities', { fallbackError: 'Could not load the schools.', refresh: false })
+}
+
+export function createUniversityRequest(university) {
+  return request('/api/universities', { method: 'POST', body: university, fallbackError: 'Could not add the school.' })
+}
+
+export function updateUniversityRequest(slug, university) {
+  return request(`/api/universities/${encodeURIComponent(slug)}`, { method: 'PUT', body: university, fallbackError: 'Could not save the school.' })
+}
+
+export function deleteUniversityRequest(slug) {
+  return request(`/api/universities/${encodeURIComponent(slug)}`, { method: 'DELETE', fallbackError: 'Could not remove the school.' })
+}

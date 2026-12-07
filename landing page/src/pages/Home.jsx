@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
-import universities from '../data/universities'
-import programmes, { offersField, searchUniversities } from '../data/programmes'
+import { useUniversities } from '../universities/UniversitiesContext'
+import programmes, { offersField, schoolsFor, searchUniversities } from '../data/programmes'
 import UniversityCard from '../components/UniversityCard'
 import { GraduationCap, SearchIcon } from '../components/Icons'
 
@@ -14,20 +14,20 @@ const regionFilters = [
 ]
 
 const quickLinks = [
-  { title: 'Explore universities', text: `Browse ${universities.length} private universities and institutes.`, icon: '⌂', to: 'universities' },
+  { title: 'Explore universities', text: 'Browse private universities and institutes.', icon: '⌂', to: 'universities' },
   { title: 'Discover programmes', text: 'See which schools teach the field you want.', icon: '▤', to: 'programmes' },
   { title: 'Compare departments', text: 'Every school page lists its departments and courses.', icon: '✓', to: 'universities' },
   { title: 'Official links', text: 'Websites and phone numbers, straight from the source.', icon: '↗', to: 'universities' },
 ]
-
-const totalDepartments = universities.reduce((n, u) => n + u.departments.length, 0)
-const totalCities = new Set(universities.map((u) => u.city)).size
 
 function scrollToSection(id) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
 }
 
 function Home() {
+  const { universities } = useUniversities()
+  const totalDepartments = universities.reduce((n, u) => n + u.departments.length, 0)
+  const totalCities = new Set(universities.map((u) => u.city)).size
   const location = useLocation()
   const [params, setParams] = useSearchParams()
   const query = params.get('q') || ''
@@ -204,7 +204,7 @@ function Home() {
           <p className="section-note">Pick a field to see every school that teaches it.</p>
         </div>
         <div className="programme-grid">
-          {programmes.map((p) => (
+          {programmes.map((p) => ({ ...p, schools: schoolsFor(universities, p) })).map((p) => (
             <button
               type="button"
               key={p.id}

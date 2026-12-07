@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom'
 import { PinIcon } from './Icons'
-import universities from '../data/universities'
 
 const colors = ['blue', 'navy', 'green', 'orange', 'teal', 'purple']
 
-// Based on the position in the full list so a school keeps its colour on every page
+// Based on the slug so a school keeps its colour on every page, even as schools are added or removed
 function colorFor(university) {
-  return colors[universities.indexOf(university) % colors.length]
+  let hash = 0
+  for (const ch of university.slug) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0
+  return colors[hash % colors.length]
 }
 
 export function UniversityLogo({ university, large }) {

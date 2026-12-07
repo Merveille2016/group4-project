@@ -1,19 +1,19 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AuthError, dashboardRequest } from '../api'
 import DeleteAccount from '../components/DeleteAccount'
 import TwoFactorSettings from '../components/TwoFactorSettings'
-import universities from '../data/universities'
+import SchoolManager from '../components/SchoolManager'
+import { useUniversities } from '../universities/UniversitiesContext'
 import programmes from '../data/programmes'
 import './Dashboard.css'
 import { firstName } from '../utils/name'
 
-const totalDepartments = universities.reduce((n, u) => n + u.departments.length, 0)
-const totalCourses = universities.reduce((n, u) => n + u.departments.reduce((m, d) => m + d.courses.length, 0), 0)
-
 function Dashboard() {
   const { user, logout, backupCodesLeft } = useAuth()
+  const { universities } = useUniversities()
+  const totalDepartments = universities.reduce((n, u) => n + u.departments.length, 0)
+  const totalCourses = universities.reduce((n, u) => n + u.departments.reduce((m, d) => m + d.courses.length, 0), 0)
   const [status, setStatus] = useState({ loading: true, error: '', message: '' })
 
   useEffect(() => {
@@ -84,43 +84,7 @@ function Dashboard() {
           </section>
         </div>
 
-        <section className="panel">
-          <div className="panel-heading">
-            <h2>All schools</h2>
-            <Link to="/#universities">Open on the site →</Link>
-          </div>
-          <div className="table-wrap">
-            <table className="school-table">
-              <thead>
-                <tr>
-                  <th>School</th>
-                  <th>Town</th>
-                  <th>Departments</th>
-                  <th>Website</th>
-                </tr>
-              </thead>
-              <tbody>
-                {universities.map((u) => (
-                  <tr key={u.slug}>
-                    <td>
-                      <Link to={`/universities/${u.slug}`}>
-                        <strong>{u.short}</strong>
-                        <span>{u.name}</span>
-                      </Link>
-                    </td>
-                    <td>{u.city}</td>
-                    <td>{u.departments.length}</td>
-                    <td>
-                      {u.website
-                        ? <a href={u.website} target="_blank" rel="noreferrer">Visit ↗</a>
-                        : <span className="muted">{u.websiteNote}</span>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        <SchoolManager />
 
         <TwoFactorSettings />
 

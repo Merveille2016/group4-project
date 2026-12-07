@@ -1,5 +1,3 @@
-import universities from './universities'
-
 // A school counts for a field if a department name or course has a word starting
 // with one of the keywords. `exclude` removes phrases that would give false matches
 // (e.g. "software engineering" shouldn't make a school count as Engineering).
@@ -41,9 +39,10 @@ export function searchUniversities(list, query) {
   })
 }
 
-const programmes = fields.map((field) => ({
-  ...field,
-  schools: universities.filter((u) => offersField(u, field)),
-}))
+export function schoolsFor(universities, field) {
+  return universities.filter((u) => offersField(u, field))
+}
+
+const programmes = fields
 
 export default programmes
