@@ -16,7 +16,7 @@ const apiPath = (value) => {
 
 // The data fields each event type may carry; anything else is dropped
 const EVENT_FIELDS = {
-  page_view: { from: sitePath, resumed: flag },
+  page_view: { from: sitePath, resumed: flag, title: text(80) },
   section_view: { section: text(60) },
   search: { query: text(100), field: text(60), region: text(20), results: count(10000) },
   rage_click: { target: text(120) },

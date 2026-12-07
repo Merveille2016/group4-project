@@ -201,6 +201,41 @@
   font-size: 12px;
 }
 
+.schools-panel {
+  min-width: 0;
+}
+
+.school-bars {
+  display: grid;
+  gap: 14px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.school-bars small {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.school-track {
+  height: 14px;
+}
+
+/* Rounded at the data end only, anchored to the left */
+.school-track div {
+  min-width: 4px;
+  height: 100%;
+  background: var(--navy);
+  border-radius: 0 4px 4px 0;
+}
+
+.school-bars li:hover .school-track div {
+  background: var(--blue);
+}
+
 @media (max-width: 800px) {
   .timing-grid {
     grid-template-columns: 1fr;

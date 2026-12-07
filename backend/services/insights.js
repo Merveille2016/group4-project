@@ -551,7 +551,50 @@ async function fields(range) {
   };
 }
 
+// School pages send the school's short name from the page title, so the
+// reports can name schools without the backend knowing the school list
+async function schools(range) {
+  const events = await TrackingEvent.find({ ...inRange(range), type: 'page_view', path: /^\/universities\// })
+    .sort({ ts: 1 })
+    .select('visitorId sessionId path ts durationMs data')
+    .lean();
+  const days = Math.max(1, Math.round((range.until - range.since) / DAY_MS));
+
+  const bySchool = new Map();
+  const everyone = new Set();
+  events.forEach((e) => {
+    const slug = e.path.slice('/universities/'.length);
+    if (!bySchool.has(slug)) {
+      bySchool.set(slug, { slug, title: null, views: 0, visits: new Map(), visitors: new Set(), visitorDays: new Set() });
+    }
+    const s = bySchool.get(slug);
+    if (e.data.title) s.title = e.data.title;
+    if (!e.data.resumed) s.views += 1;
+    s.visits.set(e.sessionId, (s.visits.get(e.sessionId) || 0) + e.durationMs);
+    s.visitors.add(e.visitorId);
+    s.visitorDays.add(`${e.visitorId} ${e.ts.toISOString().slice(0, 10)}`);
+    everyone.add(e.visitorId);
+  });
+
+  return {
+    visitors: everyone.size,
+    schools: [...bySchool.values()]
+      .map((s) => ({
+        slug: s.slug,
+        title: s.title,
+        notFound: s.title === 'School not found',
+        views: s.views,
+        visits: s.visits.size,
+        visitors: s.visitors.size,
+        // Average visitors a day: each person counts once per day they came
+        perDay: Math.round((s.visitorDays.size / days) * 10) / 10,
+        medianMs: roundMs(median([...s.visits.values()])),
+      }))
+      .sort((a, b) => b.visitors - a.visitors || b.views - a.views),
+  };
+}
+
 module.exports = {
   SCHOOL_PAGE, rangeFor, overview, pageTimes, sectionTimes, searches, frustration, problemPages, funnels, signupTiming,
-  fields,
+  fields, schools,
 };

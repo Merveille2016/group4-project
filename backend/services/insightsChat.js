@@ -222,6 +222,26 @@ const INTENTS = [
     },
   },
   {
+    id: 'schools',
+    topic: true,
+    label: 'Which schools get the most visitors?',
+    keywords: ['which school', 'popular school', 'per school', 'each school', 'top school', 'schools get', 'visited school'],
+    async answer(range, days) {
+      const { visitors, schools } = await insights.schools(range);
+      const real = schools.filter((s) => !s.notFound);
+      if (real.length === 0) return [`Nobody opened a school page in ${period(days)}.`];
+      const top = real.slice(0, 5)
+        .map((s) => `${s.title || s.slug} (${plural(s.visitors, 'visitor')}, about ${s.perDay} a day, ${duration(s.medianMs)} per visit)`);
+      const lines = [
+        `${plural(visitors, 'visitor')} looked at ${plural(real.length, 'school')} in ${period(days)}.`,
+        `Most visited: ${top.join('; ')}.`,
+      ];
+      const missing = schools.filter((s) => s.notFound).reduce((n, s) => n + s.views, 0);
+      if (missing > 0) lines.push(`${plural(missing, 'view')} landed on a school page that doesn't exist.`);
+      return lines;
+    },
+  },
+  {
     id: 'search',
     topic: true,
     label: 'What are people searching for?',

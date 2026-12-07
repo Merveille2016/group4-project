@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AuthError, insightReportRequest } from '../api'
 import { PERIODS, duration, pageName, plural } from '../utils/insights'
+import universities, { findUniversity } from '../data/universities'
 import './Dashboard.css'
 import './Insights.css'
 
@@ -160,10 +161,64 @@ function FormFields({ forms }) {
   )
 }
 
+function SchoolVisitors({ report }) {
+  const schools = report.schools.filter((s) => !s.notFound)
+  const missing = report.schools.filter((s) => s.notFound)
+  const max = Math.max(1, ...schools.map((s) => s.visitors))
+  const seen = new Set(schools.map((s) => s.slug))
+  const unvisited = universities.filter((u) => !seen.has(u.slug))
+
+  return (
+    <section className="panel schools-panel" aria-labelledby="schools-title">
+      <h2 id="schools-title">Visitors per school</h2>
+      {schools.length === 0 ? (
+        <p className="funnel-empty">Nobody opened a school page in the chosen period.</p>
+      ) : (
+        <>
+          <p className="funnel-summary">
+            <strong>{plural(report.visitors, 'visitor')}</strong> looked at {plural(schools.length, 'school')}.
+            “A day” is the average number of visitors a day over the period.
+          </p>
+          <ol className="school-bars">
+            {schools.map((s) => {
+              const school = findUniversity(s.slug)
+              const label = `${s.visitors} visitors, ${s.perDay} a day, ${s.views} views, ${duration(s.medianMs)} per visit (median)`
+              return (
+                <li key={s.slug} title={label}>
+                  <div className="funnel-label">
+                    <span>
+                      {school?.short || s.title || s.slug}
+                      {school && <small> {school.city}</small>}
+                    </span>
+                    <span>{plural(s.visitors, 'visitor')} · {s.perDay} a day · {duration(s.medianMs)} per visit</span>
+                  </div>
+                  <div className="school-track" aria-hidden="true">
+                    <div style={{ width: `${(s.visitors / max) * 100}%` }} />
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+        </>
+      )}
+      {unvisited.length > 0 && (
+        <p className="fields-help">
+          No visitors yet ({unvisited.length}): {unvisited.map((u) => u.short).join(', ')}.
+        </p>
+      )}
+      {missing.length > 0 && (
+        <p className="fields-help">
+          {plural(missing.reduce((n, s) => n + s.views, 0), 'view')} went to school pages that don’t exist: {missing.map((s) => `/universities/${s.slug}`).join(', ')}.
+        </p>
+      )}
+    </section>
+  )
+}
+
 function Insights() {
   const { logout } = useAuth()
   const [days, setDays] = useState(7)
-  const [state, setState] = useState({ loading: true, error: '', funnels: null, timing: null, forms: null })
+  const [state, setState] = useState({ loading: true, error: '', funnels: null, timing: null, forms: null, schools: null })
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
@@ -171,10 +226,10 @@ function Insights() {
 
   useEffect(() => {
     let cancelled = false
-    const reports = ['funnels', 'signup-timing', 'fields'].map((report) => insightReportRequest(report, days))
+    const reports = ['funnels', 'signup-timing', 'fields', 'schools'].map((report) => insightReportRequest(report, days))
     Promise.all(reports)
-      .then(([funnels, timing, fields]) => {
-        if (!cancelled) setState({ loading: false, error: '', funnels: funnels.funnels, timing, forms: fields.forms })
+      .then(([funnels, timing, fields, schools]) => {
+        if (!cancelled) setState({ loading: false, error: '', funnels: funnels.funnels, timing, forms: fields.forms, schools })
       })
       .catch((err) => {
         if (cancelled) return
@@ -214,6 +269,7 @@ function Insights() {
         {state.timing && <SignupTiming report={state.timing} />}
         {state.funnels && <FunnelChart funnels={state.funnels} />}
         {state.forms && <FormFields forms={state.forms} />}
+        {state.schools && <SchoolVisitors report={state.schools} />}
       </div>
     </main>
   )

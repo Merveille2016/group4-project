@@ -143,9 +143,12 @@ function stopSections(path) {
 
 // Timing only runs while the tab is visible. Coming back to a hidden tab
 // starts a new "resumed" stretch so the view isn't counted twice.
+// School pages put the school's short name first in the title
+const schoolTitle = (path) => (path.startsWith('/universities/') ? document.title.split(' | ')[0].slice(0, 80) : undefined)
+
 function beginPage() {
   if (page || !currentPath || document.visibilityState !== 'visible') return
-  page = { path: currentPath, start: performance.now(), resumed: pageCounted }
+  page = { path: currentPath, start: performance.now(), resumed: pageCounted, title: schoolTitle(currentPath) }
   pageCounted = true
   watchSections()
 }
@@ -155,6 +158,7 @@ function endPage() {
   stopSections(page.path)
   const durationMs = Math.round(performance.now() - page.start)
   const data = page.resumed ? { resumed: true } : { from: previousPath || undefined }
+  data.title = page.title
   push({ type: 'page_view', path: page.path, ts: Date.now() - durationMs, durationMs, data })
   page = null
 }

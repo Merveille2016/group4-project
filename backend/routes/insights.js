@@ -13,6 +13,7 @@ const REPORTS = {
   funnels: insights.funnels,
   'signup-timing': insights.signupTiming,
   fields: insights.fields,
+  schools: insights.schools,
 };
 
 const DEFAULT_DAYS = 7;

@@ -1,6 +1,6 @@
 const chat = require('../../services/insightsChat');
 const { connectTestDb, clearTestDb, disconnectTestDb } = require('../helpers');
-const { seedVisits, seedSignups, seedFields } = require('../trackingFixture');
+const { seedVisits, seedSignups, seedFields, seedSchools } = require('../trackingFixture');
 
 beforeAll(connectTestDb);
 afterEach(clearTestDb);
@@ -27,6 +27,9 @@ describe('matchIntent', () => {
     ['how long does it take to sign up?', 'signupTime'],
     ['how is sign up going', 'signup'],
     ['which fields do people struggle with', 'fields'],
+    ['which schools get the most visitors', 'schools'],
+    ['how many visitors per school', 'schools'],
+    ['can people find a school', 'findSchool'],
     ['is the confirm password box confusing', 'fields'],
   ])('"%s" is %s', (question, id) => {
     expect(chat.matchIntent(question)?.id).toBe(id);
@@ -116,6 +119,16 @@ describe('ask', () => {
     expect(result.lines).toEqual([
       '"Confirm password" on the sign up page: 1 visit stopped there, "Passwords do not match." showed 2 times, 10 corrections, 9s spent in it (median).',
       '"Code" on the login page: 1 visit stopped there, "That code is not right. Please try again." showed 1 time, 2 corrections, 8s spent in it (median).',
+    ]);
+  });
+
+  test('visitors per school', async () => {
+    await seedSchools();
+    const result = await chat.ask({ intent: 'schools' });
+    expect(result.lines).toEqual([
+      '3 visitors looked at 2 schools in the last 7 days.',
+      'Most visited: ICTU (2 visitors, about 0.4 a day, 40s per visit); UB (1 visitor, about 0.1 a day, 20s per visit).',
+      "1 view landed on a school page that doesn't exist.",
     ]);
   });
 

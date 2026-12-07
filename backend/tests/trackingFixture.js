@@ -115,4 +115,24 @@ async function seedFields(now = new Date()) {
   ]);
 }
 
-module.exports = { seedVisits, seedSignups, seedFields, DAY_MS };
+// Yesterday and the day before, at noon UTC so no visit crosses midnight.
+// V1 opens ICTU twice on two days and UB once, V2 opens ICTU, V4 hits a bad link.
+async function seedSchools(now = new Date()) {
+  const yesterday = new Date(now.getTime() - DAY_MS);
+  const noon = Date.UTC(yesterday.getUTCFullYear(), yesterday.getUTCMonth(), yesterday.getUTCDate(), 12);
+  const expiresAt = new Date(now.getTime() + 90 * DAY_MS);
+  const event = makeEvent(noon, expiresAt);
+  const earlier = makeEvent(noon - DAY_MS, expiresAt);
+  const view = (title, durationMs, data = {}) => ({ durationMs, data: { title, ...data } });
+
+  await TrackingEvent.insertMany([
+    earlier('S3', 0, 'page_view', '/universities/ictu', { ...view('ICTU', 40000), visitorId: 'visitor-V1' }),
+    event('S1', 0, 'page_view', '/universities/ictu', { ...view('ICTU', 30000), visitorId: 'visitor-V1' }),
+    event('S1', 60, 'page_view', '/universities/ictu', { ...view('ICTU', 10000, { resumed: true }), visitorId: 'visitor-V1' }),
+    event('S1', 80, 'page_view', '/universities/ub', { ...view('UB', 20000), visitorId: 'visitor-V1' }),
+    event('S2', 0, 'page_view', '/universities/ictu', { ...view('ICTU', 60000), visitorId: 'visitor-V2' }),
+    event('S4', 100, 'page_view', '/universities/nope', { ...view('School not found', 2000), visitorId: 'visitor-V4' }),
+  ]);
+}
+
+module.exports = { seedVisits, seedSignups, seedFields, seedSchools, DAY_MS };

@@ -2,7 +2,7 @@ const insights = require('../../services/insights');
 const mongoose = require('mongoose');
 const TrackingEvent = require('../../models/TrackingEvent');
 const { connectTestDb, clearTestDb, disconnectTestDb } = require('../helpers');
-const { seedVisits, seedSignups, seedFields, DAY_MS } = require('../trackingFixture');
+const { seedVisits, seedSignups, seedFields, seedSchools, DAY_MS } = require('../trackingFixture');
 
 beforeAll(connectTestDb);
 beforeEach(() => seedVisits(now));
@@ -157,5 +157,27 @@ describe('fields', () => {
   test('an empty range has no forms', async () => {
     await clearTestDb();
     expect(await insights.fields(range)).toEqual({ forms: [] });
+  });
+});
+
+describe('schools', () => {
+  test('counts visitors per school and the average a day', async () => {
+    await clearTestDb();
+    await seedSchools(now);
+    expect(await insights.schools(range)).toEqual({
+      visitors: 3,
+      schools: [
+        { slug: 'ictu', title: 'ICTU', notFound: false, views: 3, visits: 3, visitors: 2, perDay: 0.4, medianMs: 40000 },
+        { slug: 'ub', title: 'UB', notFound: false, views: 1, visits: 1, visitors: 1, perDay: 0.1, medianMs: 20000 },
+        { slug: 'nope', title: 'School not found', notFound: true, views: 1, visits: 1, visitors: 1, perDay: 0.1, medianMs: 2000 },
+      ],
+    });
+  });
+
+  test('visits from the day before are left out of a shorter range', async () => {
+    await clearTestDb();
+    await seedSchools(now);
+    const { schools } = await insights.schools({ since: new Date(now.getTime() - 1.5 * DAY_MS), until: now });
+    expect(schools.find((s) => s.slug === 'ictu')).toMatchObject({ views: 2, visitors: 2, perDay: 1 });
   });
 });

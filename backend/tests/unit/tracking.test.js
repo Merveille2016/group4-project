@@ -80,6 +80,11 @@ describe('cleanBatch', () => {
     expect(docs[0].durationMs).toBe(4000);
   });
 
+  test('page views can carry the page title', () => {
+    const [doc] = cleanBatch(batch({ type: 'page_view', path: '/universities/ictu', durationMs: 1000, data: { title: ' ICTU ' } }), now);
+    expect(doc.data).toEqual({ title: 'ICTU' });
+  });
+
   test('rejects malformed batches', () => {
     const event = { type: 'js_error', path: '/' };
     expect(cleanBatch(null, now)).toBeNull();
