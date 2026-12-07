@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { AuthError, insightReportRequest } from '../api'
-import { PERIODS, duration, pageName, plural } from '../utils/insights'
+import { AuthError, insightReportRequest, visitsRequest } from '../api'
+import { PERIODS, clockTime, duration, pageName, personName, plural, problemList } from '../utils/insights'
 import universities, { findUniversity } from '../data/universities'
 import './Dashboard.css'
 import './Insights.css'
@@ -38,7 +38,7 @@ function SignupTiming({ report }) {
   )
 }
 
-function FunnelChart({ funnels }) {
+function FunnelChart({ funnels, onShowStopped }) {
   const [selected, setSelected] = useState(funnels[0].id)
   const funnel = funnels.find((f) => f.id === selected)
   const started = funnel.steps[0].count
@@ -94,7 +94,11 @@ function FunnelChart({ funnels }) {
                     <div className="made-it" style={{ width: width(step.count) }} />
                     {lost > 0 && <div className="stopped" style={{ width: width(lost) }} />}
                   </div>
-                  {lost > 0 && <p className="funnel-lost">{plural(lost, unit, units)} stopped here</p>}
+                  {lost > 0 && (
+                    <button type="button" className="funnel-lost" onClick={() => onShowStopped(funnel, i)}>
+                      {plural(lost, unit, units)} stopped here – see who →
+                    </button>
+                  )}
                 </li>
               )
             })}
@@ -364,6 +368,68 @@ function BusiestCharts({ report }) {
   )
 }
 
+function VisitList({ days, filter, onFilter, listRef }) {
+  const { logout } = useAuth()
+  const key = JSON.stringify({ days, filter })
+  const [result, setResult] = useState({ key: null, data: null, error: '' })
+  const loading = result.key !== key
+
+  useEffect(() => {
+    let cancelled = false
+    const query = filter.funnel ? { days, funnel: filter.funnel, stoppedAt: filter.stoppedAt } : { days, filter: filter.kind }
+    visitsRequest(query)
+      .then((data) => { if (!cancelled) setResult({ key, data, error: '' }) })
+      .catch((err) => {
+        if (cancelled) return
+        if (err instanceof AuthError) logout('expired')
+        else setResult({ key, data: null, error: err.message })
+      })
+    return () => { cancelled = true }
+  }, [key, days, filter, logout])
+
+  const data = loading ? null : result.data
+  return (
+    <section className="panel visits-panel" aria-labelledby="visits-title" ref={listRef}>
+      <h2 id="visits-title">Visits, one by one</h2>
+      <div className="funnel-picker" role="group" aria-label="Which visits">
+        <button type="button" aria-pressed={filter.kind === 'trouble'} onClick={() => onFilter({ kind: 'trouble' })}>Had trouble</button>
+        <button type="button" aria-pressed={filter.kind === 'all'} onClick={() => onFilter({ kind: 'all' })}>Everyone</button>
+        {filter.funnel && <button type="button" aria-pressed="true">{filter.label}</button>}
+      </div>
+
+      {loading && <p className="funnel-empty" aria-busy="true">Loading visits...</p>}
+      {!loading && result.error && <p className="delete-error" role="alert">{result.error}</p>}
+      {data && (data.visits.length === 0 ? (
+        <p className="funnel-empty">{filter.kind === 'trouble' ? 'No visit had trouble in the chosen period.' : 'No visits in the chosen period.'}</p>
+      ) : (
+        <>
+          <p className="funnel-summary">
+            {data.total > data.visits.length ? `The ${data.visits.length} newest of ${plural(data.total, 'visit')}.` : `${plural(data.total, 'visit')}.`}
+            {' '}People who logged in are shown by name; everyone else stays anonymous.
+          </p>
+          <ul className="visit-list">
+            {data.visits.map((v) => (
+              <li key={v.sessionId}>
+                <Link to={`/dashboard/insights/visits/${v.sessionId}`}>
+                  <span className="visit-who">
+                    <strong>{personName(v.person, v.visitorId)}</strong>
+                    {v.person?.name && <span>{v.person.email}</span>}
+                    {v.person?.matchedBy === 'browser' && <span className="visit-badge" title="Not logged in during this visit, but this browser logged in as them another time">same browser</span>}
+                  </span>
+                  <span className="visit-when">
+                    {clockTime(v.start)} · {duration(v.durationMs)} · {plural(v.pages, 'page')} · ended on {pageName(v.lastPath)}
+                  </span>
+                  {v.issues > 0 && <span className="visit-problems">{problemList(v.problems).join(' · ')}</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      ))}
+    </section>
+  )
+}
+
 function Insights() {
   const { logout } = useAuth()
   const [days, setDays] = useState(7)
@@ -387,6 +453,19 @@ function Insights() {
       })
     return () => { cancelled = true }
   }, [days, logout])
+
+  const [visitFilter, setVisitFilter] = useState({ kind: 'trouble' })
+  const visitsRef = useRef(null)
+
+  function showStopped(funnel, step) {
+    setVisitFilter({
+      kind: 'stopped',
+      funnel: funnel.id,
+      stoppedAt: step,
+      label: `${funnel.title}: stopped before “${funnel.steps[step].name.toLowerCase()}”`,
+    })
+    visitsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   function changePeriod(value) {
     setDays(value)
@@ -416,10 +495,11 @@ function Insights() {
         {!state.funnels && state.loading && <p className="insights-loading" aria-busy="true">Loading the reports...</p>}
 
         {state.timing && <SignupTiming report={state.timing} />}
-        {state.funnels && <FunnelChart funnels={state.funnels} />}
+        {state.funnels && <FunnelChart funnels={state.funnels} onShowStopped={showStopped} />}
         {state.forms && <FormFields forms={state.forms} />}
         {state.schools && <SchoolVisitors report={state.schools} />}
         {state.busiest && <BusiestPeriods report={state.busiest} />}
+        <VisitList days={days} filter={visitFilter} onFilter={setVisitFilter} listRef={visitsRef} />
       </div>
     </main>
   )

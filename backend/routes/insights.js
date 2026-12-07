@@ -4,6 +4,7 @@ const { protect } = require('../middleware/authMiddleware');
 const insights = require('../services/insights');
 const chat = require('../services/insightsChat');
 const dailyStats = require('../services/dailyStats');
+const journeys = require('../services/journeys');
 
 const REPORTS = {
   overview: insights.overview,
@@ -50,6 +51,23 @@ function createInsightsRouter() {
       return res.status(400).json({ message: `days must be a whole number from 1 to ${MAX_DAYS}` });
     }
     return res.json(await chat.ask({ question, intent, days: days === undefined ? undefined : parseDays(days) }));
+  });
+
+  // Visits one by one: who it was, what went wrong, and the full timeline
+  router.get('/visits', protect, async (req, res) => {
+    const days = parseDays(req.query.days);
+    if (!days) return res.status(400).json({ message: `days must be a whole number from 1 to ${MAX_DAYS}` });
+    const filter = req.query.filter === 'all' ? 'all' : 'trouble';
+    const funnel = typeof req.query.funnel === 'string' ? req.query.funnel : undefined;
+    const result = await journeys.visits(insights.rangeFor(days), { filter, funnel, stoppedAt: Number(req.query.stoppedAt) });
+    if (!result) return res.status(400).json({ message: 'Unknown funnel step' });
+    return res.json({ days, filter, ...result });
+  });
+
+  router.get('/visits/:sessionId', protect, async (req, res) => {
+    const result = await journeys.visit(req.params.sessionId);
+    if (!result) return res.status(404).json({ message: 'Visit not found' });
+    return res.json(result);
   });
 
   router.get('/:report', protect, async (req, res) => {

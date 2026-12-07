@@ -30,3 +30,22 @@ const PAGE_NAMES = {
 }
 
 export const pageName = (page) => PAGE_NAMES[page] || page
+
+// "Jane Doe", or a short tag for someone who never logged in
+export const personName = (person, visitorId) => (person ? person.name || person.email : `Anonymous visitor ${visitorId.slice(-4)}`)
+
+export const clockTime = (time) => new Date(time)
+  .toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+const PROBLEM_NAMES = {
+  failedCalls: ['failed submit', 'failed submits'],
+  formErrors: ['form error', 'form errors'],
+  rageClicks: ['rage click', 'rage clicks'],
+  deadClicks: ['dead click', 'dead clicks'],
+  jsErrors: ['page error', 'page errors'],
+  emptySearches: ['search with no results', 'searches with no results'],
+}
+
+export const problemList = (problems) => Object.entries(PROBLEM_NAMES)
+  .filter(([key]) => problems[key] > 0)
+  .map(([key, [one, many]]) => plural(problems[key], one, many))

@@ -96,3 +96,31 @@ describe('GET /api/admin/insights/:report', () => {
     await agent.get('/api/admin/insights/constructor').expect(404);
   });
 });
+
+describe('visits', () => {
+  test('need a login', async () => {
+    const { app } = buildApp();
+    await request(app).get('/api/admin/insights/visits').expect(401);
+    await request(app).get('/api/admin/insights/visits/session-1234').expect(401);
+  });
+
+  test('list visits and open one', async () => {
+    const agent = await loggedIn();
+    await TrackingEvent.insertMany([pageView('/', 'session-1234')]);
+
+    const trouble = await agent.get('/api/admin/insights/visits').expect(200);
+    expect(trouble.body).toMatchObject({ days: 7, filter: 'trouble', total: 0, visits: [] });
+    const all = await agent.get('/api/admin/insights/visits?filter=all').expect(200);
+    expect(all.body.visits.map((v) => v.sessionId)).toEqual(['session-1234']);
+
+    const one = await agent.get('/api/admin/insights/visits/session-1234').expect(200);
+    expect(one.body.events).toHaveLength(1);
+    await agent.get('/api/admin/insights/visits/session-none').expect(404);
+  });
+
+  test('reject an unknown funnel step', async () => {
+    const agent = await loggedIn();
+    await agent.get('/api/admin/insights/visits?funnel=login&stoppedAt=9').expect(400);
+    await agent.get('/api/admin/insights/visits?days=500').expect(400);
+  });
+});

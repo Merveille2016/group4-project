@@ -373,7 +373,8 @@ const FUNNELS = [
 
 // Page views are stamped with when the page was opened, so a time sorted
 // stream is the order things happened in
-async function funnels(range) {
+// For each funnel, the time each visit (or visitor) finished each step
+async function followFunnels(range) {
   const progress = FUNNELS.map(() => new Map());
   const cursor = TrackingEvent.find(inRange(range))
     .sort({ ts: 1 })
@@ -393,7 +394,11 @@ async function funnels(range) {
       if (times.length > before) progress[i].set(key, times);
     });
   }
+  return progress;
+}
 
+async function funnels(range) {
+  const progress = await followFunnels(range);
   return {
     funnels: FUNNELS.map((funnel, i) => {
       const journeys = [...progress[i].values()];
@@ -677,5 +682,5 @@ function peaks(series, hours, weekdays) {
 
 module.exports = {
   SCHOOL_PAGE, rangeFor, overview, pageTimes, sectionTimes, searches, frustration, problemPages, funnels, signupTiming,
-  fields, schools, busiest, peaks, localClock, weekOf,
+  fields, schools, busiest, peaks, localClock, weekOf, FUNNELS, followFunnels, FAILED_CALL, inRange,
 };

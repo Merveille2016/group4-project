@@ -1,0 +1,79 @@
+const Admin = require('../../models/Admin');
+const TrackingEvent = require('../../models/TrackingEvent');
+const insights = require('../../services/insights');
+const journeys = require('../../services/journeys');
+const { connectTestDb, clearTestDb, disconnectTestDb } = require('../helpers');
+
+beforeAll(connectTestDb);
+afterEach(clearTestDb);
+afterAll(disconnectTestDb);
+
+const now = new Date();
+const range = insights.rangeFor(7, now);
+const minutesAgo = (m) => new Date(now.getTime() - m * 60000);
+const call = (endpoint, status, message) => ({ data: { endpoint, method: 'POST', status, message } });
+
+// Jane fails to sign up anonymously, then logs in from the same browser.
+// Someone else rage clicks on the home page, and a third person just looks.
+async function seed() {
+  const { insertedId: jane } = await Admin.collection.insertOne({ email: 'jane@uniguide.cm', name: 'Jane Doe', password: 'x' });
+  const event = (sessionId, visitorId, minutes, type, path, fields = {}) => ({
+    sessionId, visitorId, type, path, ts: minutesAgo(minutes), data: {}, expiresAt: new Date(now.getTime() + 3600000), ...fields,
+  });
+  await TrackingEvent.insertMany([
+    event('session-anon1', 'visitor-v1', 50, 'page_view', '/signup', { durationMs: 30000 }),
+    event('session-anon1', 'visitor-v1', 49, 'api_call', '/signup', call('/api/auth/register', 409, 'Email already in use')),
+    event('session-login', 'visitor-v1', 40, 'api_call', '/login', { ...call('/api/auth/login', 200), admin: jane }),
+    event('session-login', 'visitor-v1', 39, 'page_view', '/', { durationMs: 5000, admin: jane }),
+    event('session-other', 'visitor-v2', 30, 'page_view', '/', { durationMs: 8000 }),
+    event('session-other', 'visitor-v2', 29, 'rage_click', '/', { data: { target: 'button "Search"' } }),
+    event('session-other', 'visitor-v2', 28, 'search', '/', { data: { query: 'astronomy', results: 0 } }),
+    event('session-calm1', 'visitor-v3', 20, 'page_view', '/', { durationMs: 4000 }),
+  ]);
+}
+
+test('lists the visits that had trouble, newest first, with who it was', async () => {
+  await seed();
+  const result = await journeys.visits(range);
+  expect(result.total).toBe(2);
+  expect(result.visits.map((v) => v.sessionId)).toEqual(['session-other', 'session-anon1']);
+
+  const [other, anon] = result.visits;
+  expect(other).toMatchObject({ person: null, issues: 2, pages: 1, problems: { rageClicks: 1, emptySearches: 1 } });
+  expect(anon).toMatchObject({
+    visitorId: 'visitor-v1',
+    person: { email: 'jane@uniguide.cm', name: 'Jane Doe', matchedBy: 'browser' },
+    issues: 1,
+    lastPath: '/signup',
+    problems: { failedCalls: 1 },
+  });
+  expect(anon.durationMs).toBe(60000);
+});
+
+test('"all" includes calm visits, and logged in visits are matched by the visit itself', async () => {
+  await seed();
+  const result = await journeys.visits(range, { filter: 'all' });
+  expect(result.total).toBe(4);
+  expect(result.visits.find((v) => v.sessionId === 'session-login').person).toMatchObject({ matchedBy: 'visit' });
+  expect(result.visits.find((v) => v.sessionId === 'session-calm1').person).toBeNull();
+});
+
+test('lists the people who stopped before a funnel step', async () => {
+  await seed();
+  // Jane opened sign up and submitted, but no account was created: she stopped before step 3
+  const result = await journeys.visits(range, { funnel: 'signup', stoppedAt: 2 });
+  expect(result.visits.map((v) => v.sessionId).sort()).toEqual(['session-anon1', 'session-login']);
+  expect((await journeys.visits(range, { funnel: 'signup', stoppedAt: 3 })).total).toBe(0);
+  expect(await journeys.visits(range, { funnel: 'signup', stoppedAt: 5 })).toBeNull();
+  expect(await journeys.visits(range, { funnel: 'nope', stoppedAt: 1 })).toBeNull();
+});
+
+test('a visit has its full timeline', async () => {
+  await seed();
+  const result = await journeys.visit('session-anon1');
+  expect(result).toMatchObject({ sessionId: 'session-anon1', person: { email: 'jane@uniguide.cm' } });
+  expect(result.events.map((e) => e.type)).toEqual(['page_view', 'api_call']);
+  expect(result.events[1].data).toMatchObject({ status: 409, message: 'Email already in use' });
+  expect(await journeys.visit('session-missing')).toBeNull();
+  expect(await journeys.visit('bad id!')).toBeNull();
+});

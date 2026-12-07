@@ -63,6 +63,16 @@ export function insightReportRequest(report, days) {
   return request(`/api/admin/insights/${report}?days=${days}`, { fallbackError: 'Could not load the report.' })
 }
 
+// filter is "trouble" or "all"; a funnel id and step instead list who stopped there
+export function visitsRequest({ days, filter, funnel, stoppedAt }) {
+  const query = new URLSearchParams({ days, ...(funnel ? { funnel, stoppedAt } : { filter }) })
+  return request(`/api/admin/insights/visits?${query}`, { fallbackError: 'Could not load the visits.' })
+}
+
+export function visitRequest(sessionId) {
+  return request(`/api/admin/insights/visits/${encodeURIComponent(sessionId)}`, { fallbackError: 'Could not load the visit.' })
+}
+
 // Events from before a login or logout belong to the old session, so they go out first
 function changingSession(path, options) {
   flush()

@@ -169,8 +169,16 @@
 
 .funnel-lost {
   margin: 4px 0 0;
+  padding: 0;
   color: #b42318;
+  background: none;
+  border: 0;
+  cursor: pointer;
   font-size: 12px;
+}
+
+.funnel-lost:hover {
+  text-decoration: underline;
 }
 
 /* Grid items grow to fit their content, which would let the table widen the page */
@@ -328,6 +336,95 @@
 
 .column-table .table-wrap {
   margin-top: 10px;
+}
+
+.visits-panel {
+  min-width: 0;
+  scroll-margin-top: 96px;
+}
+
+.visit-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.visit-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.visit-list a {
+  display: grid;
+  gap: 4px;
+  padding: 12px 8px;
+  color: var(--ink);
+  border-radius: 8px;
+}
+
+.visit-list a:hover,
+.visit-list a:focus-visible {
+  background: #f8faff;
+}
+
+.visit-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 14px;
+}
+
+.visit-who strong {
+  color: var(--navy);
+}
+
+.visit-who span,
+.visit-when {
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.visit-who .visit-badge {
+  padding: 1px 8px;
+  background: var(--blue-soft);
+  border-radius: 20px;
+  font-size: 11px;
+}
+
+.visit-problems {
+  color: #b42318;
+  font-size: 13px;
+}
+
+.timeline {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline li {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 12px;
+  padding: 10px 0 10px 12px;
+  border-left: 3px solid var(--border);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.timeline li.problem {
+  color: #b42318;
+  border-left-color: var(--red);
+}
+
+.timeline time {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 800px) {
