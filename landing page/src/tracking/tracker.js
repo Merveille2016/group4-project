@@ -1,0 +1,232 @@
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+
+const FLUSH_EVERY = 10 * 1000
+const MAX_QUEUE = 20
+const MAX_BATCH = 50
+// A visit ends after this long without anything happening
+const SESSION_GAP = 30 * 60 * 1000
+const MIN_SECTION_MS = 500
+const SECTION_THRESHOLDS = Array.from({ length: 21 }, (_, i) => i / 20)
+
+const CLICKABLE = 'a, button, summary, [role="button"], [role="link"], [role="tab"]'
+const FORM_FIELDS = 'input, select, textarea, label'
+
+let queue = []
+let installed = false
+let session = null
+let visitorId = null
+
+let currentPath = null
+let previousPath = null
+let pageCounted = false
+let page = null
+let sectionObserver = null
+let sectionTimes = new Map()
+let recentClicks = []
+
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
+
+function storageGet(storage, key) {
+  try {
+    return storage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function storageSet(storage, key, value) {
+  try {
+    storage.setItem(key, value)
+  } catch {
+    // storage blocked, the id just won't survive a reload
+  }
+}
+
+// Anonymous and kept on this browser, so repeat visits can be told apart
+function getVisitorId() {
+  if (!visitorId) {
+    visitorId = storageGet(localStorage, 'visitorId') || newId()
+    storageSet(localStorage, 'visitorId', visitorId)
+  }
+  return visitorId
+}
+
+function getSessionId() {
+  const now = Date.now()
+  if (!session) {
+    try {
+      session = JSON.parse(storageGet(sessionStorage, 'trackSession'))
+    } catch {
+      session = null
+    }
+  }
+  if (!session?.id || now - session.last > SESSION_GAP) session = { id: newId(), last: now }
+  session.last = now
+  storageSet(sessionStorage, 'trackSession', JSON.stringify(session))
+  return session.id
+}
+
+function push(event) {
+  queue.push({ ts: Date.now(), path: currentPath || window.location.pathname, ...event })
+  if (queue.length >= MAX_QUEUE) flush()
+}
+
+export function track(type, data = {}) {
+  push({ type, data })
+}
+
+export function flush() {
+  if (queue.length === 0) return
+  const sessionId = getSessionId()
+  while (queue.length > 0) {
+    const body = JSON.stringify({ visitorId: getVisitorId(), sessionId, events: queue.splice(0, MAX_BATCH) })
+    const url = `${API_URL}/api/track`
+    // A plain text body skips the CORS preflight, so it still goes out while the tab closes
+    if (!navigator.sendBeacon?.(url, body)) {
+      fetch(url, { method: 'POST', body, credentials: 'include', keepalive: true }).catch(() => {})
+    }
+  }
+}
+
+function sectionName(el) {
+  if (el.id) return el.id
+  return typeof el.className === 'string' ? el.className.trim().split(/\s+/)[0] : ''
+}
+
+function onSections(entries) {
+  const now = performance.now()
+  entries.forEach(({ target, isIntersecting, intersectionRatio, intersectionRect }) => {
+    const time = sectionTimes.get(target)
+    if (!time) return
+    // Tall sections never reach half visible, so half the screen also counts
+    const inView = isIntersecting && (intersectionRatio >= 0.5 || intersectionRect.height >= window.innerHeight / 2)
+    if (inView && time.since === null) time.since = now
+    if (!inView && time.since !== null) {
+      time.total += now - time.since
+      time.since = null
+    }
+  })
+}
+
+function watchSections() {
+  if (typeof IntersectionObserver === 'undefined') return
+  sectionTimes = new Map()
+  sectionObserver = new IntersectionObserver(onSections, { threshold: SECTION_THRESHOLDS })
+  document.querySelectorAll('main section').forEach((el) => {
+    sectionTimes.set(el, { total: 0, since: null })
+    sectionObserver.observe(el)
+  })
+}
+
+function stopSections(path) {
+  if (!sectionObserver) return
+  sectionObserver.disconnect()
+  sectionObserver = null
+
+  const now = performance.now()
+  const totals = new Map()
+  sectionTimes.forEach((time, el) => {
+    const name = sectionName(el)
+    const ms = time.total + (time.since !== null ? now - time.since : 0)
+    if (name) totals.set(name, (totals.get(name) || 0) + ms)
+  })
+  totals.forEach((ms, section) => {
+    if (ms >= MIN_SECTION_MS) push({ type: 'section_view', path, ts: Date.now() - ms, durationMs: Math.round(ms), data: { section } })
+  })
+  sectionTimes = new Map()
+}
+
+// Timing only runs while the tab is visible. Coming back to a hidden tab
+// starts a new "resumed" stretch so the view isn't counted twice.
+function beginPage() {
+  if (page || !currentPath || document.visibilityState !== 'visible') return
+  page = { path: currentPath, start: performance.now(), resumed: pageCounted }
+  pageCounted = true
+  watchSections()
+}
+
+function endPage() {
+  if (!page) return
+  stopSections(page.path)
+  const durationMs = Math.round(performance.now() - page.start)
+  const data = page.resumed ? { resumed: true } : { from: previousPath || undefined }
+  push({ type: 'page_view', path: page.path, ts: Date.now() - durationMs, durationMs, data })
+  page = null
+}
+
+export function startPage(path) {
+  // StrictMode runs effects twice in development
+  if (path === currentPath) return
+  endPage()
+  previousPath = currentPath
+  currentPath = path
+  pageCounted = false
+  beginPage()
+}
+
+// Short label for a clicked element; text is only read from buttons and links
+function describe(el) {
+  const node = el.closest(CLICKABLE) || el
+  const tag = node.tagName.toLowerCase()
+  const id = node.id ? `#${node.id}` : ''
+  const firstClass = typeof node.className === 'string' ? node.className.trim().split(/\s+/)[0] : ''
+  const label = node.getAttribute('aria-label')
+    || (node.matches(CLICKABLE) ? node.textContent.trim().replace(/\s+/g, ' ').slice(0, 40) : '')
+  return `${tag}${id}${firstClass ? `.${firstClass}` : ''}${label ? ` "${label}"` : ''}`
+}
+
+const hasSelection = () => Boolean(document.getSelection()?.toString())
+
+function checkRageClick(event) {
+  const now = performance.now()
+  recentClicks = recentClicks.filter((c) => now - c.time < 1000 && Math.hypot(c.x - event.clientX, c.y - event.clientY) < 30)
+  recentClicks.push({ time: now, x: event.clientX, y: event.clientY })
+  // Triple clicking to select text is not frustration
+  if (recentClicks.length === 3 && !hasSelection()) track('rage_click', { target: describe(event.target) })
+}
+
+// Something that looks clickable but nothing changed on the page afterwards
+function checkDeadClick(target) {
+  if (target.closest(FORM_FIELDS)) return
+  const link = target.closest('a[href]')
+  // External, phone and email links leave the page or open elsewhere
+  if (link && (link.origin !== window.location.origin || link.target === '_blank')) return
+  if (!target.closest(CLICKABLE) && getComputedStyle(target).cursor !== 'pointer') return
+
+  const before = window.location.href
+  let changed = false
+  const observer = new MutationObserver(() => { changed = true })
+  observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true })
+  setTimeout(() => {
+    observer.disconnect()
+    if (!changed && window.location.href === before && !hasSelection()) track('dead_click', { target: describe(target) })
+  }, 700)
+}
+
+function onClick(event) {
+  if (!(event.target instanceof Element)) return
+  checkRageClick(event)
+  checkDeadClick(event.target)
+}
+
+function onVisibility() {
+  if (document.visibilityState === 'hidden') {
+    endPage()
+    flush()
+  } else {
+    beginPage()
+  }
+}
+
+export function installTracking() {
+  if (installed) return
+  installed = true
+  document.addEventListener('visibilitychange', onVisibility)
+  document.addEventListener('click', onClick, true)
+  window.addEventListener('pagehide', () => { endPage(); flush() })
+  window.addEventListener('error', (event) => track('js_error', { message: String(event.message || 'Unknown error').slice(0, 200) }))
+  window.addEventListener('unhandledrejection', (event) => {
+    track('js_error', { message: String(event.reason?.message || event.reason || 'Unhandled rejection').slice(0, 200) })
+  })
+  setInterval(flush, FLUSH_EVERY)
+}

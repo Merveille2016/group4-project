@@ -1,3 +1,5 @@
+import { track } from './tracking/tracker'
+
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
 export class AuthError extends Error {}
@@ -28,10 +30,13 @@ async function request(path, { method = 'GET', body, fallbackError, refresh = tr
     // The session times out quickly, the refresh cookie keeps the login going
     if (res.status === 401 && refresh && await refreshSession()) res = await send()
   } catch {
+    if (method !== 'GET') track('api_call', { endpoint: path, method, status: 0 })
     throw new Error('Could not reach the server. Make sure the backend is running.')
   }
 
   const data = await res.json().catch(() => ({}))
+  // Form submits (login, sign up, resets) show where people get stuck
+  if (method !== 'GET') track('api_call', { endpoint: path, method, status: res.status, message: res.ok ? undefined : data.message })
   if (res.status === 401) throw new AuthError(data.message || 'Your session has expired.')
   if (!res.ok) throw new Error(data.message || fallbackError)
   return data
@@ -43,6 +48,15 @@ export function meRequest({ refresh = true } = {}) {
 
 export function dashboardRequest() {
   return request('/api/admin/secret-dashboard', { fallbackError: 'Could not load the dashboard.' })
+}
+
+export function insightQuestionsRequest() {
+  return request('/api/admin/insights/questions', { fallbackError: 'Could not load the questions.' })
+}
+
+// Send either the typed question or the id of a suggested one
+export function askInsightsRequest({ question, intent, days }) {
+  return request('/api/admin/insights/ask', { method: 'POST', body: { question, intent, days }, fallbackError: 'Could not get an answer.' })
 }
 
 export function loginRequest(email, password) {

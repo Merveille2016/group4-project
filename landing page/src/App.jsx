@@ -10,9 +10,12 @@ import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
 import Dashboard from './pages/Dashboard'
 import RequireAuth from './auth/RequireAuth'
+import usePageTracking from './tracking/usePageTracking'
 import './App.css'
 
 function App() {
+  usePageTracking()
+
   return (
     <AuthProvider>
       <div className="app">

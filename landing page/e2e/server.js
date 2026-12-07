@@ -23,7 +23,7 @@ const app = createApp({
   mailer,
   rateLimits: {
     login: roomy, register: roomy, refresh: roomy, forgotPassword: roomy,
-    forgotPasswordPerEmail: roomy, resetPassword: roomy, twoFactorVerify: roomy, twoFactorManage: roomy,
+    forgotPasswordPerEmail: roomy, resetPassword: roomy, twoFactorVerify: roomy, twoFactorManage: roomy, track: roomy,
   },
 })
 

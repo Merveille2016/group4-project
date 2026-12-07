@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AuthError, dashboardRequest } from '../api'
 import DeleteAccount from '../components/DeleteAccount'
+import InsightsChat from '../components/InsightsChat'
 import TwoFactorSettings from '../components/TwoFactorSettings'
 import universities from '../data/universities'
 import programmes from '../data/programmes'
@@ -83,6 +84,8 @@ function Dashboard() {
             </div>
           </section>
         </div>
+
+        <InsightsChat />
 
         <section className="panel">
           <div className="panel-heading">

@@ -40,6 +40,11 @@ module.exports = {
     minutes: num(process.env.PASSWORD_RESET_MINUTES, 30),
   },
 
+  tracking: {
+    retentionDays: num(process.env.TRACKING_RETENTION_DAYS, 90),
+    maxBatch: 50,
+  },
+
   password: {
     minLength: 8,
     maxLength: 128,
@@ -73,6 +78,8 @@ module.exports = {
     resetPassword: { windowMinutes: 15, max: 10 },
     twoFactorVerify: { windowMinutes: 15, max: 10 },
     twoFactorManage: { windowMinutes: 15, max: 20 },
+    // Many students can share one network, so this is kept roomy
+    track: { windowMinutes: 1, max: 120 },
   },
 
   smtp: {

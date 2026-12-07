@@ -61,6 +61,11 @@ function createRateLimiters(overrides = {}) {
       message: 'Too many two factor requests. Please try again later.',
       keyGenerator: (req) => `admin:${req.user?.id || byIp(req)}`,
     }),
+
+    track: makeLimiter(limits.track, {
+      message: 'Too many tracking requests.',
+      keyGenerator: byIp,
+    }),
   };
 }
 

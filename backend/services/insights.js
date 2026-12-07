@@ -1,0 +1,408 @@
+const TrackingEvent = require('../models/TrackingEvent');
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const TOP = 10;
+
+// Every school has its own URL, so school pages are reported together
+const SCHOOL_PAGE = '/universities/:slug';
+const pageOf = (path) => (path.startsWith('/universities/') ? SCHOOL_PAGE : path);
+const pageExpr = { $cond: [{ $regexMatch: { input: '$path', regex: '^/universities/' } }, SCHOOL_PAGE, '$path'] };
+const pageFilter = (page) => (page === SCHOOL_PAGE ? { path: /^\/universities\// } : { path: page });
+
+// Coming back to a hidden tab sends a "resumed" page_view, which adds time but isn't a new view
+const isNewView = { $and: [{ $eq: ['$type', 'page_view'] }, { $ne: ['$data.resumed', true] }] };
+const medianOf = (input) => ({ $median: { input, method: 'approximate' } });
+const FAILED_CALL = { type: 'api_call', $or: [{ 'data.status': { $gte: 400 } }, { 'data.status': 0 }] };
+
+function rangeFor(days, now = new Date()) {
+  return { since: new Date(now.getTime() - days * DAY_MS), until: now };
+}
+
+const inRange = ({ since, until }) => ({ ts: { $gte: since, $lt: until } });
+const percent = (part, whole) => (whole ? Math.round((part / whole) * 1000) / 10 : 0);
+const roundMs = (ms) => (ms == null ? null : Math.round(ms));
+
+function median(values) {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+async function overview(range) {
+  const [totals] = await TrackingEvent.aggregate([
+    { $match: inRange(range) },
+    {
+      $group: {
+        _id: '$sessionId',
+        visitorId: { $first: '$visitorId' },
+        loggedIn: { $max: { $cond: [{ $ifNull: ['$admin', false] }, 1, 0] } },
+        pageViews: { $sum: { $cond: [isNewView, 1, 0] } },
+        durationMs: { $sum: { $cond: [{ $eq: ['$type', 'page_view'] }, '$durationMs', 0] } },
+      },
+    },
+    {
+      $group: {
+        _id: null,
+        sessions: { $sum: 1 },
+        visitors: { $addToSet: '$visitorId' },
+        loggedInSessions: { $sum: '$loggedIn' },
+        pageViews: { $sum: '$pageViews' },
+        medianSessionMs: medianOf('$durationMs'),
+      },
+    },
+  ]);
+
+  return {
+    sessions: totals?.sessions || 0,
+    visitors: totals?.visitors.length || 0,
+    loggedInSessions: totals?.loggedInSessions || 0,
+    pageViews: totals?.pageViews || 0,
+    medianSessionMs: roundMs(totals?.medianSessionMs),
+  };
+}
+
+// Time per page is summed within a visit first, so one person reading
+// a page in two stretches counts as one visit with the total time
+async function pageTimes(range) {
+  const [pages, exits] = await Promise.all([
+    TrackingEvent.aggregate([
+      { $match: { ...inRange(range), type: 'page_view' } },
+      {
+        $group: {
+          _id: { session: '$sessionId', page: pageExpr },
+          ms: { $sum: '$durationMs' },
+          views: { $sum: { $cond: [isNewView, 1, 0] } },
+        },
+      },
+      {
+        $group: {
+          _id: '$_id.page',
+          sessions: { $sum: 1 },
+          views: { $sum: '$views' },
+          medianMs: medianOf('$ms'),
+          totalMs: { $sum: '$ms' },
+        },
+      },
+      { $sort: { sessions: -1, _id: 1 } },
+    ]),
+    // The last page of a visit is where the person left the site
+    TrackingEvent.aggregate([
+      { $match: { ...inRange(range), type: 'page_view' } },
+      { $sort: { ts: 1 } },
+      { $group: { _id: '$sessionId', page: { $last: pageExpr } } },
+      { $group: { _id: '$page', exits: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const exitsByPage = new Map(exits.map((e) => [e._id, e.exits]));
+  return {
+    pages: pages.map((p) => {
+      const pageExits = exitsByPage.get(p._id) || 0;
+      return {
+        page: p._id,
+        sessions: p.sessions,
+        views: p.views,
+        medianMs: roundMs(p.medianMs),
+        totalMs: p.totalMs,
+        exits: pageExits,
+        exitRate: percent(pageExits, p.sessions),
+      };
+    }),
+  };
+}
+
+async function sectionTimes(range, { page } = {}) {
+  const rows = await TrackingEvent.aggregate([
+    { $match: { ...inRange(range), type: 'section_view', ...(page ? pageFilter(page) : {}) } },
+    {
+      $group: {
+        _id: { session: '$sessionId', page: pageExpr, section: '$data.section' },
+        ms: { $sum: '$durationMs' },
+      },
+    },
+    {
+      $group: {
+        _id: { page: '$_id.page', section: '$_id.section' },
+        sessions: { $sum: 1 },
+        medianMs: medianOf('$ms'),
+        totalMs: { $sum: '$ms' },
+      },
+    },
+    { $sort: { '_id.page': 1, totalMs: -1 } },
+  ]);
+
+  return {
+    sections: rows.map((r) => ({
+      page: r._id.page,
+      section: r._id.section,
+      sessions: r.sessions,
+      medianMs: roundMs(r.medianMs),
+      totalMs: r.totalMs,
+    })),
+  };
+}
+
+async function searches(range) {
+  const lowerQuery = { $toLower: '$data.query' };
+  const [result] = await TrackingEvent.aggregate([
+    { $match: { ...inRange(range), type: 'search' } },
+    {
+      $facet: {
+        totals: [{
+          $group: {
+            _id: null,
+            searches: { $sum: 1 },
+            noResults: { $sum: { $cond: [{ $eq: ['$data.results', 0] }, 1, 0] } },
+            sessions: { $addToSet: '$sessionId' },
+          },
+        }],
+        topQueries: [
+          { $match: { 'data.query': { $type: 'string' } } },
+          {
+            $group: {
+              _id: lowerQuery,
+              searches: { $sum: 1 },
+              noResults: { $sum: { $cond: [{ $eq: ['$data.results', 0] }, 1, 0] } },
+            },
+          },
+          { $sort: { searches: -1, _id: 1 } },
+          { $limit: TOP },
+        ],
+        noResultQueries: [
+          { $match: { 'data.query': { $type: 'string' }, 'data.results': 0 } },
+          { $group: { _id: lowerQuery, searches: { $sum: 1 } } },
+          { $sort: { searches: -1, _id: 1 } },
+          { $limit: TOP },
+        ],
+      },
+    },
+  ]);
+
+  const totals = result.totals[0];
+  return {
+    searches: totals?.searches || 0,
+    sessions: totals?.sessions.length || 0,
+    noResults: totals?.noResults || 0,
+    noResultRate: percent(totals?.noResults || 0, totals?.searches || 0),
+    topQueries: result.topQueries.map((q) => ({ query: q._id, searches: q.searches, noResults: q.noResults })),
+    noResultQueries: result.noResultQueries.map((q) => ({ query: q._id, searches: q.searches })),
+  };
+}
+
+async function frustration(range) {
+  const [result] = await TrackingEvent.aggregate([
+    {
+      $match: {
+        ...inRange(range),
+        $or: [{ type: { $in: ['rage_click', 'dead_click', 'js_error'] } }, FAILED_CALL],
+      },
+    },
+    {
+      $facet: {
+        byType: [
+          { $group: { _id: '$type', events: { $sum: 1 }, sessions: { $addToSet: '$sessionId' } } },
+          { $project: { events: 1, sessions: { $size: '$sessions' } } },
+        ],
+        sessions: [{ $group: { _id: '$sessionId' } }, { $count: 'count' }],
+        clicks: [
+          { $match: { type: { $in: ['rage_click', 'dead_click'] } } },
+          {
+            $group: {
+              _id: { type: '$type', page: pageExpr, target: '$data.target' },
+              events: { $sum: 1 },
+              sessions: { $addToSet: '$sessionId' },
+            },
+          },
+          { $project: { events: 1, sessions: { $size: '$sessions' } } },
+          { $sort: { sessions: -1, events: -1 } },
+          { $limit: TOP },
+        ],
+        errors: [
+          { $match: { type: 'js_error' } },
+          { $group: { _id: { page: pageExpr, message: '$data.message' }, events: { $sum: 1 } } },
+          { $sort: { events: -1 } },
+          { $limit: TOP },
+        ],
+        failedRequests: [
+          { $match: { type: 'api_call' } },
+          {
+            $group: {
+              _id: { endpoint: '$data.endpoint', status: '$data.status', message: '$data.message' },
+              events: { $sum: 1 },
+              sessions: { $addToSet: '$sessionId' },
+            },
+          },
+          { $project: { events: 1, sessions: { $size: '$sessions' } } },
+          { $sort: { events: -1 } },
+          { $limit: TOP },
+        ],
+      },
+    },
+  ]);
+
+  const byType = Object.fromEntries(result.byType.map((t) => [t._id, { events: t.events, sessions: t.sessions }]));
+  const empty = { events: 0, sessions: 0 };
+  return {
+    sessionsAffected: result.sessions[0]?.count || 0,
+    rageClicks: byType.rage_click || empty,
+    deadClicks: byType.dead_click || empty,
+    jsErrors: byType.js_error || empty,
+    failedRequests: byType.api_call || empty,
+    topClicks: result.clicks.map((c) => ({ ...c._id, events: c.events, sessions: c.sessions })),
+    topErrors: result.errors.map((e) => ({ ...e._id, events: e.events })),
+    topFailedRequests: result.failedRequests.map((r) => ({ ...r._id, events: r.events, sessions: r.sessions })),
+  };
+}
+
+// Pages ranked by trouble per visit: odd clicks, errors and failed submits
+async function problemPages(range) {
+  const [{ pages }, issues] = await Promise.all([
+    pageTimes(range),
+    TrackingEvent.aggregate([
+      {
+        $match: {
+          ...inRange(range),
+          $or: [{ type: { $in: ['rage_click', 'dead_click', 'js_error'] } }, FAILED_CALL],
+        },
+      },
+      { $group: { _id: { page: pageExpr, type: '$type' }, events: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const counts = new Map();
+  issues.forEach(({ _id, events }) => {
+    counts.set(_id.page, { ...counts.get(_id.page), [_id.type]: events });
+  });
+
+  const rows = pages.map((p) => {
+    const c = counts.get(p.page) || {};
+    const issueCount = (c.rage_click || 0) + (c.dead_click || 0) + (c.js_error || 0) + (c.api_call || 0);
+    return {
+      page: p.page,
+      sessions: p.sessions,
+      medianMs: p.medianMs,
+      exitRate: p.exitRate,
+      rageClicks: c.rage_click || 0,
+      deadClicks: c.dead_click || 0,
+      jsErrors: c.js_error || 0,
+      failedRequests: c.api_call || 0,
+      issuesPerSession: Math.round((issueCount / p.sessions) * 100) / 100,
+    };
+  });
+  rows.sort((a, b) => b.issuesPerSession - a.issuesPerSession || b.exitRate - a.exitRate || b.sessions - a.sessions);
+  return { pages: rows };
+}
+
+const isPage = (page) => (e) => e.type === 'page_view' && !e.data?.resumed && pageOf(e.path) === page;
+const isCall = (endpoint, { ok = false } = {}) => (e) => e.type === 'api_call'
+  && e.data?.endpoint === endpoint
+  && (!ok || (e.data.status >= 200 && e.data.status < 300));
+// Events saved after login carry the account, whichever page they came from
+const isLoggedIn = (e) => Boolean(e.admin);
+
+// Steps have to happen in order. Signup and password reset are followed per
+// browser, since the email link often opens in a new tab.
+const FUNNELS = [
+  {
+    id: 'findSchool',
+    title: 'Find a school',
+    by: 'sessionId',
+    steps: [
+      { name: 'Opened the home page', match: isPage('/') },
+      { name: 'Opened a school page', match: isPage(SCHOOL_PAGE) },
+    ],
+  },
+  {
+    id: 'search',
+    title: 'Search for a school',
+    by: 'sessionId',
+    steps: [
+      { name: 'Searched', match: (e) => e.type === 'search' },
+      { name: 'Got results', match: (e) => e.type === 'search' && e.data?.results > 0 },
+      { name: 'Opened a school page', match: isPage(SCHOOL_PAGE) },
+    ],
+  },
+  {
+    id: 'login',
+    title: 'Log in',
+    by: 'sessionId',
+    steps: [
+      { name: 'Opened the login page', match: isPage('/login') },
+      { name: 'Submitted the form', match: isCall('/api/auth/login') },
+      { name: 'Logged in', match: isLoggedIn },
+    ],
+  },
+  {
+    id: 'signup',
+    title: 'Sign up',
+    by: 'visitorId',
+    steps: [
+      { name: 'Opened the sign up page', match: isPage('/signup') },
+      { name: 'Submitted the form', match: isCall('/api/auth/register') },
+      { name: 'Account created', match: isCall('/api/auth/register', { ok: true }) },
+      { name: 'Verified the email', match: isCall('/api/auth/verify-email', { ok: true }) },
+      { name: 'Logged in', match: isLoggedIn },
+    ],
+  },
+  {
+    id: 'passwordReset',
+    title: 'Reset a password',
+    by: 'visitorId',
+    steps: [
+      { name: 'Opened forgot password', match: isPage('/forgot-password') },
+      { name: 'Asked for a link', match: isCall('/api/auth/forgot-password', { ok: true }) },
+      { name: 'Set a new password', match: isCall('/api/auth/reset-password', { ok: true }) },
+    ],
+  },
+];
+
+// Page views are stamped with when the page was opened, so a time sorted
+// stream is the order things happened in
+async function funnels(range) {
+  const progress = FUNNELS.map(() => new Map());
+  const cursor = TrackingEvent.find(inRange(range))
+    .sort({ ts: 1 })
+    .select('sessionId visitorId admin type path ts data')
+    .lean()
+    .cursor();
+
+  for await (const event of cursor) {
+    FUNNELS.forEach((funnel, i) => {
+      const key = event[funnel.by];
+      const times = progress[i].get(key) || [];
+      const before = times.length;
+      // One event can finish several steps, like a first search that has results
+      while (times.length < funnel.steps.length && funnel.steps[times.length].match(event)) {
+        times.push(event.ts.getTime());
+      }
+      if (times.length > before) progress[i].set(key, times);
+    });
+  }
+
+  return {
+    funnels: FUNNELS.map((funnel, i) => {
+      const journeys = [...progress[i].values()];
+      const started = journeys.length;
+      return {
+        id: funnel.id,
+        title: funnel.title,
+        steps: funnel.steps.map((step, s) => {
+          const reached = journeys.filter((t) => t.length > s);
+          const previous = s === 0 ? started : journeys.filter((t) => t.length > s - 1).length;
+          return {
+            name: step.name,
+            count: reached.length,
+            ofPrevious: percent(reached.length, previous),
+            ofStart: percent(reached.length, started),
+            medianMsFromPrevious: s === 0 ? null : roundMs(median(reached.map((t) => t[s] - t[s - 1]))),
+          };
+        }),
+      };
+    }),
+  };
+}
+
+module.exports = {
+  SCHOOL_PAGE, rangeFor, overview, pageTimes, sectionTimes, searches, frustration, problemPages, funnels,
+};

@@ -24,13 +24,16 @@ describe('migration runner', () => {
       '001-admin-security-fields',
       '002-auth-token-collections',
       '003-two-factor',
+      '005-tracking-events',
     ]);
   });
 
   test('applies pending migrations once and records them', async () => {
-    expect(await pendingMigrations(db)).toHaveLength(3);
+    expect(await pendingMigrations(db)).toHaveLength(4);
 
-    expect(await migrateUp(db)).toEqual(['001-admin-security-fields', '002-auth-token-collections', '003-two-factor']);
+    expect(await migrateUp(db)).toEqual([
+      '001-admin-security-fields', '002-auth-token-collections', '003-two-factor', '005-tracking-events',
+    ]);
     expect(await pendingMigrations(db)).toEqual([]);
     expect(await migrateUp(db)).toEqual([]);
 
@@ -40,8 +43,9 @@ describe('migration runner', () => {
 
   test('migrateDown reverts the most recent migration only', async () => {
     await migrateUp(db);
+    expect(await migrateDown(db)).toBe('005-tracking-events');
+    expect(await pendingMigrations(db)).toEqual(['005-tracking-events']);
     expect(await migrateDown(db)).toBe('003-two-factor');
-    expect(await pendingMigrations(db)).toEqual(['003-two-factor']);
     expect(await migrateDown(db)).toBe('002-auth-token-collections');
     expect(await migrateDown(db)).toBe('001-admin-security-fields');
     expect(await migrateDown(db)).toBeNull();
@@ -120,6 +124,7 @@ describe('002-auth-token-collections', () => {
     await migrateUp(db);
     await migrateDown(db);
     await migrateDown(db);
+    await migrateDown(db);
     const names = (await db.listCollections().toArray()).map((c) => c.name);
     expect(names).not.toContain('refreshtokens');
     expect(names).not.toContain('passwordresettokens');
@@ -150,10 +155,31 @@ describe('003-two-factor', () => {
     await db.collection('admins').insertOne({ email: 'old@uniguide.cm', password: 'x' });
     await migrateUp(db);
     await migrateDown(db);
+    await migrateDown(db);
 
     const admin = await db.collection('admins').findOne({ email: 'old@uniguide.cm' });
     expect(admin).not.toHaveProperty('twoFactorEnabled');
     const names = (await db.listCollections().toArray()).map((c) => c.name);
     expect(names).not.toContain('preauthtokens');
+  });
+});
+
+describe('005-tracking-events', () => {
+  test('creates the tracking collection with a TTL index', async () => {
+    await migrateUp(db);
+    const keys = (await db.collection('trackingevents').indexes()).map((i) => ({ key: i.key, ttl: i.expireAfterSeconds }));
+    expect(keys).toEqual(expect.arrayContaining([
+      { key: { expiresAt: 1 }, ttl: 0 },
+      { key: { ts: 1 }, ttl: undefined },
+      { key: { sessionId: 1, ts: 1 }, ttl: undefined },
+      { key: { type: 1, ts: 1 }, ttl: undefined },
+    ]));
+  });
+
+  test('down drops the tracking collection', async () => {
+    await migrateUp(db);
+    await migrateDown(db);
+    const names = (await db.listCollections().toArray()).map((c) => c.name);
+    expect(names).not.toContain('trackingevents');
   });
 });

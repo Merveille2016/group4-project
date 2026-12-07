@@ -1,0 +1,95 @@
+const insights = require('../../services/insights');
+const { connectTestDb, clearTestDb, disconnectTestDb } = require('../helpers');
+const { seedVisits, DAY_MS } = require('../trackingFixture');
+
+beforeAll(connectTestDb);
+beforeEach(() => seedVisits(now));
+afterEach(clearTestDb);
+afterAll(disconnectTestDb);
+
+const now = new Date();
+const range = insights.rangeFor(7, now);
+
+test('overview counts visits, visitors and logged in visits', async () => {
+  const result = await insights.overview(range);
+  expect(result).toMatchObject({ sessions: 4, visitors: 4, loggedInSessions: 1, pageViews: 6 });
+  expect(result.medianSessionMs).toBeGreaterThanOrEqual(30000);
+  expect(result.medianSessionMs).toBeLessThanOrEqual(45000);
+});
+
+test('overview of an empty range is all zeros', async () => {
+  const result = await insights.overview(insights.rangeFor(1, new Date(now.getTime() - 10 * DAY_MS)));
+  expect(result).toEqual({ sessions: 0, visitors: 0, loggedInSessions: 0, pageViews: 0, medianSessionMs: null });
+});
+
+test('page times group school pages and add up resumed time', async () => {
+  const { pages } = await insights.pageTimes(range);
+  const byPage = Object.fromEntries(pages.map((p) => [p.page, p]));
+
+  expect(pages.map((p) => p.page)).toEqual(['/', '/login', insights.SCHOOL_PAGE]);
+  expect(byPage['/']).toMatchObject({ sessions: 3, views: 3, totalMs: 45000, exits: 2, exitRate: 66.7 });
+  expect(byPage['/login']).toMatchObject({ sessions: 2, views: 2, totalMs: 70000, exits: 1, exitRate: 50 });
+  expect(byPage[insights.SCHOOL_PAGE]).toMatchObject({ sessions: 1, views: 1, medianMs: 60000, exits: 1 });
+});
+
+test('section times can be limited to one page', async () => {
+  const { sections } = await insights.sectionTimes(range, { page: insights.SCHOOL_PAGE });
+  expect(sections).toEqual([
+    { page: insights.SCHOOL_PAGE, section: 'school-hero', sessions: 1, medianMs: 50000, totalMs: 50000 },
+  ]);
+  expect((await insights.sectionTimes(range)).sections).toHaveLength(2);
+});
+
+test('searches find popular and empty queries regardless of case', async () => {
+  expect(await insights.searches(range)).toEqual({
+    searches: 3,
+    sessions: 2,
+    noResults: 1,
+    noResultRate: 33.3,
+    topQueries: [{ query: 'nursing', searches: 2, noResults: 0 }, { query: 'zzz', searches: 1, noResults: 1 }],
+    noResultQueries: [{ query: 'zzz', searches: 1 }],
+  });
+});
+
+test('frustration counts clicks and failed submits', async () => {
+  const result = await insights.frustration(range);
+  expect(result).toMatchObject({
+    sessionsAffected: 3,
+    rageClicks: { events: 1, sessions: 1 },
+    deadClicks: { events: 0, sessions: 0 },
+    failedRequests: { events: 3, sessions: 2 },
+  });
+  expect(result.topClicks).toEqual([{ type: 'rage_click', page: '/', target: 'button "Search"', events: 1, sessions: 1 }]);
+  expect(result.topFailedRequests).toEqual([{
+    endpoint: '/api/auth/login', status: 400, message: 'Invalid email or password', events: 3, sessions: 2,
+  }]);
+});
+
+test('problem pages put the most trouble per visit first', async () => {
+  const { pages } = await insights.problemPages(range);
+  expect(pages.map((p) => [p.page, p.issuesPerSession])).toEqual([
+    ['/login', 1.5],
+    ['/', 0.33],
+    [insights.SCHOOL_PAGE, 0],
+  ]);
+  expect(pages[0]).toMatchObject({ failedRequests: 3, exitRate: 50 });
+});
+
+test('funnels follow each visit through the steps in order', async () => {
+  const { funnels } = await insights.funnels(range);
+  const steps = (id) => funnels.find((f) => f.id === id).steps;
+  const counts = (id) => steps(id).map((s) => s.count);
+
+  expect(counts('findSchool')).toEqual([3, 1]);
+  expect(steps('findSchool')[1]).toMatchObject({ ofPrevious: 33.3, medianMsFromPrevious: 30000 });
+
+  // A's first search had results, so it finishes two steps at once
+  expect(counts('search')).toEqual([2, 2, 1]);
+  expect(steps('search')[1].medianMsFromPrevious).toBe(1500);
+
+  expect(counts('login')).toEqual([2, 2, 1]);
+  expect(steps('login')[2]).toMatchObject({ ofPrevious: 50, ofStart: 50 });
+
+  expect(counts('signup')).toEqual([0, 0, 0, 0, 0]);
+  expect(steps('signup')[1].ofPrevious).toBe(0);
+});

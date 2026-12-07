@@ -1,0 +1,105 @@
+const chat = require('../../services/insightsChat');
+const { connectTestDb, clearTestDb, disconnectTestDb } = require('../helpers');
+const { seedVisits } = require('../trackingFixture');
+
+beforeAll(connectTestDb);
+afterEach(clearTestDb);
+afterAll(disconnectTestDb);
+
+describe('matchIntent', () => {
+  test.each([
+    ['Where do users get stuck?', 'stuck'],
+    ['where are people having difficulty', 'stuck'],
+    ['where do people get stuck logging in', 'login'],
+    ['how is the site doing', 'overview'],
+    ['how many visitors this week', 'overview'],
+    ['are people failing to log in?', 'login'],
+    ['login problems with the password', 'login'],
+    ['how many people sign up', 'signup'],
+    ['do they verify their email', 'signup'],
+    ['what schools do people search for', 'search'],
+    ['can people find a university', 'findSchool'],
+    ['how much time do they spend on each section', 'time'],
+    ['where do people leave', 'leaving'],
+    ['any broken buttons?', 'errors'],
+    ['does forgot password work', 'passwordReset'],
+  ])('"%s" is %s', (question, id) => {
+    expect(chat.matchIntent(question)?.id).toBe(id);
+  });
+
+  test('nothing for unrelated questions', () => {
+    expect(chat.matchIntent('what is the weather')).toBeNull();
+  });
+});
+
+test('daysFrom reads the period out of the question', () => {
+  expect(chat.daysFrom('in the last 30 days')).toBe(30);
+  expect(chat.daysFrom('last 200 days')).toBe(90);
+  expect(chat.daysFrom('what happened today')).toBe(1);
+  expect(chat.daysFrom('this month')).toBe(30);
+  expect(chat.daysFrom('where do people leave')).toBeNull();
+});
+
+test('duration reads like a person would say it', () => {
+  expect(chat.duration(45000)).toBe('45s');
+  expect(chat.duration(130000)).toBe('2m 10s');
+  expect(chat.duration(120000)).toBe('2m');
+  expect(chat.duration(3900000)).toBe('1h 5m');
+  expect(chat.duration(null)).toBe('an unknown time');
+});
+
+describe('ask', () => {
+  test('every question has an answer when there is no data', async () => {
+    for (const { id } of chat.QUESTIONS) {
+      const result = await chat.ask({ intent: id });
+      expect(result.intent).toBe(id);
+      expect(result.lines.length).toBeGreaterThan(0);
+      result.lines.forEach((line) => expect(line).not.toMatch(/undefined|NaN|null/));
+    }
+  });
+
+  test('every question has an answer with data', async () => {
+    await seedVisits();
+    for (const { id } of chat.QUESTIONS) {
+      const result = await chat.ask({ intent: id });
+      result.lines.forEach((line) => expect(line).not.toMatch(/undefined|NaN|null|\[object/));
+    }
+  });
+
+  test('where users get stuck', async () => {
+    await seedVisits();
+    const result = await chat.ask({ question: 'Where do users get stuck?' });
+    expect(result).toMatchObject({ intent: 'stuck', title: 'Where do users get stuck?', days: 7 });
+    expect(result.lines).toEqual([
+      'The login page has the most trouble: 3 failed submits across 2 visits, and 50% of those visits ended there.',
+      'Next is the home page: 1 rage click across 3 visits, and 66.7% of those visits ended there.',
+      'Rage clicks on button "Search" on the home page (1 visit).',
+      'Biggest drop-off is in "Find a school": only 33.3% of the 3 who got to "opened the home page" went on to "opened a school page".',
+    ]);
+  });
+
+  test('the login flow', async () => {
+    await seedVisits();
+    const result = await chat.ask({ intent: 'login' });
+    expect(result.lines).toEqual([
+      '2 visits opened the login page.',
+      'Submitted the form: 2 of 2 (100%), 13s later (median).',
+      'Logged in: 1 of 2 (50%), 20s later (median).',
+      '1 visit submitted the form but never got in.',
+      '"Invalid email or password" was shown 3 times in 2 visits.',
+    ]);
+  });
+
+  test('a period in the question wins over the one sent', async () => {
+    await seedVisits();
+    const result = await chat.ask({ question: 'how is the site doing today', days: 30 });
+    expect(result.days).toBe(1);
+    expect(result.lines[0]).toMatch(/^In the last day: /);
+  });
+
+  test('unknown questions get the list of things it can answer', async () => {
+    const result = await chat.ask({ question: 'what is the weather' });
+    expect(result.intent).toBeNull();
+    expect(result.lines).toContain('• Where do users get stuck?');
+  });
+});
