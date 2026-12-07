@@ -167,6 +167,33 @@ const INTENTS = [
     },
   },
   {
+    id: 'signupTime',
+    topic: true,
+    label: 'How long does sign up take?',
+    // Longer than plain "sign up", so these beat the sign up flow question
+    keywords: ['sign up take', 'signup take', 'to sign up', 'registration take', 'register take', 'sign up time', 'signup time', 'time to sign'],
+    async answer(range, days) {
+      const { form, emailLink, resends, dashboard } = await insights.signupTiming(range);
+      if (form.opened === 0 && dashboard.accounts === 0) return [`Nobody started signing up in ${period(days)}.`];
+      const lines = [];
+      if (form.count > 0) {
+        lines.push(`${form.count} of ${plural(form.opened, 'visitor')} who opened the sign up page finished the form. It took ${duration(form.medianMs)} (median), and 9 in 10 were done within ${duration(form.p90Ms)}.`);
+      } else if (form.opened > 0) {
+        lines.push(`${plural(form.opened, 'visitor')} opened the sign up page, but nobody finished the form.`);
+      }
+      if (emailLink.count > 0) {
+        lines.push(`Opening the email link took ${duration(emailLink.medianMs)} after signing up (median, same browser only).`);
+      }
+      if (resends > 0) lines.push(`People asked for the email again ${plural(resends, 'time')}.`);
+      if (dashboard.accounts > 0) {
+        lines.push(dashboard.count > 0
+          ? `${dashboard.count} of ${plural(dashboard.accounts, 'new account')} reached the dashboard, ${duration(dashboard.medianMs)} after creating the account (median); 9 in 10 within ${duration(dashboard.p90Ms)}.`
+          : `None of the ${plural(dashboard.accounts, 'new account')} reached the dashboard yet.`);
+      }
+      return lines;
+    },
+  },
+  {
     id: 'search',
     topic: true,
     label: 'What are people searching for?',

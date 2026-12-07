@@ -1,0 +1,164 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
+import { AuthError, insightReportRequest } from '../api'
+import { PERIODS, duration, plural } from '../utils/insights'
+import './Dashboard.css'
+import './Insights.css'
+
+function TimingCard({ title, timing, children }) {
+  return (
+    <div className="timing-card">
+      <h3>{title}</h3>
+      <strong>{duration(timing.medianMs)}</strong>
+      <span>{timing.count > 0 ? `median · 9 in 10 within ${duration(timing.p90Ms)}` : 'Nobody yet'}</span>
+      <p>{children}</p>
+    </div>
+  )
+}
+
+function SignupTiming({ report }) {
+  const { form, emailLink, resends, dashboard } = report
+  return (
+    <section className="panel" aria-labelledby="signup-timing-title">
+      <h2 id="signup-timing-title">How long sign up takes</h2>
+      <div className="timing-grid">
+        <TimingCard title="Filling in the form" timing={form}>
+          {form.count} of {plural(form.opened, 'visitor')} who opened the sign up page finished it.
+        </TimingCard>
+        <TimingCard title="Opening the email link" timing={emailLink}>
+          Counted when the link opens in the same browser. People asked for the email again {plural(resends, 'time')}.
+        </TimingCard>
+        <TimingCard title="Account to dashboard" timing={dashboard}>
+          {dashboard.count} of {plural(dashboard.accounts, 'new account')} reached the dashboard.
+        </TimingCard>
+      </div>
+    </section>
+  )
+}
+
+function FunnelChart({ funnels }) {
+  const [selected, setSelected] = useState(funnels[0].id)
+  const funnel = funnels.find((f) => f.id === selected)
+  const started = funnel.steps[0].count
+  const last = funnel.steps.at(-1)
+  const unit = funnel.by === 'visitor' ? 'person' : 'visit'
+  const units = funnel.by === 'visitor' ? 'people' : 'visits'
+  const width = (n) => `${started ? (n / started) * 100 : 0}%`
+
+  // The step that lost the most people
+  let worst = null
+  funnel.steps.slice(1).forEach((step, i) => {
+    const lost = funnel.steps[i].count - step.count
+    if (lost > 0 && (!worst || lost > worst.lost)) worst = { step, lost }
+  })
+
+  return (
+    <section className="panel" aria-labelledby="funnel-title">
+      <h2 id="funnel-title">Who made it through</h2>
+      <div className="funnel-picker" role="group" aria-label="Flow">
+        {funnels.map((f) => (
+          <button type="button" key={f.id} aria-pressed={f.id === selected} onClick={() => setSelected(f.id)}>
+            {f.title}
+          </button>
+        ))}
+      </div>
+
+      {started === 0 ? (
+        <p className="funnel-empty">Nobody started this in the chosen period.</p>
+      ) : (
+        <>
+          <p className="funnel-summary">
+            <strong>{last.count} of {plural(started, unit, units)}</strong> finished ({last.ofStart}%).
+            {worst && <> Most stopped before “{worst.step.name.toLowerCase()}”: {plural(worst.lost, unit, units)}.</>}
+          </p>
+          <div className="funnel-legend" aria-hidden="true">
+            <span><i className="made-it" /> Made it</span>
+            <span><i className="stopped" /> Stopped before this step</span>
+          </div>
+          <ol className="funnel-steps">
+            {funnel.steps.map((step, i) => {
+              const lost = i === 0 ? 0 : funnel.steps[i - 1].count - step.count
+              return (
+                <li key={step.name}>
+                  <div className="funnel-label">
+                    <span>{step.name}</span>
+                    <span>
+                      {plural(step.count, unit, units)}
+                      {i > 0 && ` · ${step.ofPrevious}%`}
+                      {step.medianMsFromPrevious != null && ` · ${duration(step.medianMsFromPrevious)} later`}
+                    </span>
+                  </div>
+                  <div className="funnel-track" aria-hidden="true">
+                    <div className="made-it" style={{ width: width(step.count) }} />
+                    {lost > 0 && <div className="stopped" style={{ width: width(lost) }} />}
+                  </div>
+                  {lost > 0 && <p className="funnel-lost">{plural(lost, unit, units)} stopped here</p>}
+                </li>
+              )
+            })}
+          </ol>
+        </>
+      )}
+    </section>
+  )
+}
+
+function Insights() {
+  const { logout } = useAuth()
+  const [days, setDays] = useState(7)
+  const [state, setState] = useState({ loading: true, error: '', funnels: null, timing: null })
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([insightReportRequest('funnels', days), insightReportRequest('signup-timing', days)])
+      .then(([funnels, timing]) => {
+        if (!cancelled) setState({ loading: false, error: '', funnels: funnels.funnels, timing })
+      })
+      .catch((err) => {
+        if (cancelled) return
+        if (err instanceof AuthError) logout('expired')
+        else setState((current) => ({ ...current, loading: false, error: err.message }))
+      })
+    return () => { cancelled = true }
+  }, [days, logout])
+
+  function changePeriod(value) {
+    setDays(value)
+    setState((current) => ({ ...current, loading: true, error: '' }))
+  }
+
+  return (
+    <main className="dashboard">
+      <section className="dashboard-hero">
+        <p className="eyebrow light">Dashboard</p>
+        <h1>Visitor insights</h1>
+        <p className="dashboard-sub">How people move through the site, and where they give up.</p>
+      </section>
+
+      <div className="dashboard-body">
+        <div className="insights-bar">
+          <Link to="/dashboard">← Back to the dashboard</Link>
+          <label className="period-select">
+            <span className="visually-hidden">Period</span>
+            <select value={days} onChange={(e) => changePeriod(Number(e.target.value))}>
+              {PERIODS.map((p) => <option key={p.days} value={p.days}>{p.label}</option>)}
+            </select>
+          </label>
+        </div>
+
+        {state.error && <p className="dashboard-notice" role="alert">{state.error}</p>}
+        {!state.funnels && state.loading && <p className="insights-loading" aria-busy="true">Loading the reports...</p>}
+
+        {state.timing && <SignupTiming report={state.timing} />}
+        {state.funnels && <FunnelChart funnels={state.funnels} />}
+      </div>
+    </main>
+  )
+}
+
+export default Insights

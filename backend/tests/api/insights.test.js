@@ -36,7 +36,7 @@ describe('GET /api/admin/insights/:report', () => {
 
   test('every report answers', async () => {
     const agent = await loggedIn();
-    for (const report of ['overview', 'pages', 'sections', 'searches', 'frustration', 'problem-pages', 'funnels']) {
+    for (const report of ['overview', 'pages', 'sections', 'searches', 'frustration', 'problem-pages', 'funnels', 'signup-timing']) {
       const res = await agent.get(`/api/admin/insights/${report}?days=30`).expect(200);
       expect(res.body.days).toBe(30);
     }

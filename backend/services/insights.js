@@ -1,3 +1,4 @@
+const Admin = require('../models/Admin');
 const TrackingEvent = require('../models/TrackingEvent');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -28,6 +29,15 @@ function median(values) {
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
+
+// Nearest rank, so "9 in 10 took at most X" is a time someone really took
+function percentile(values, p) {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.ceil((p / 100) * sorted.length) - 1];
+}
+
+const spread = (values) => ({ count: values.length, medianMs: roundMs(median(values)), p90Ms: roundMs(percentile(values, 90)) });
 
 async function overview(range) {
   const [totals] = await TrackingEvent.aggregate([
@@ -298,8 +308,11 @@ const isPage = (page) => (e) => e.type === 'page_view' && !e.data?.resumed && pa
 const isCall = (endpoint, { ok = false } = {}) => (e) => e.type === 'api_call'
   && e.data?.endpoint === endpoint
   && (!ok || (e.data.status >= 200 && e.data.status < 300));
-// Events saved after login carry the account, whichever page they came from
-const isLoggedIn = (e) => Boolean(e.admin);
+// A page view is sent when the page is left, so the login page itself would
+// carry the account. The successful login request marks the moment instead.
+const LOGIN_CALLS = ['/api/auth/login', '/api/auth/2fa/verify', '/api/auth/2fa/recover'];
+const isLoggedIn = (e) => Boolean(e.admin) && e.type === 'api_call' && LOGIN_CALLS.includes(e.data?.endpoint)
+  && e.data.status >= 200 && e.data.status < 300;
 
 // Steps have to happen in order. Signup and password reset are followed per
 // browser, since the email link often opens in a new tab.
@@ -387,6 +400,7 @@ async function funnels(range) {
       return {
         id: funnel.id,
         title: funnel.title,
+        by: funnel.by === 'visitorId' ? 'visitor' : 'visit',
         steps: funnel.steps.map((step, s) => {
           const reached = journeys.filter((t) => t.length > s);
           const previous = s === 0 ? started : journeys.filter((t) => t.length > s - 1).length;
@@ -403,6 +417,59 @@ async function funnels(range) {
   };
 }
 
+const okCall = (e) => e.data.status >= 200 && e.data.status < 300;
+
+// The form and the email link are followed per browser. Reaching the
+// dashboard follows the account, which the server adds to events once
+// someone is logged in, so it still counts when the link opens on a phone.
+async function signupTiming(range) {
+  const events = await TrackingEvent.find({
+    ...inRange(range),
+    $or: [
+      { type: 'page_view', path: '/signup', 'data.resumed': { $ne: true } },
+      { type: 'api_call', 'data.endpoint': { $in: ['/api/auth/register', '/api/auth/verify-email', '/api/auth/resend-verification'] } },
+    ],
+  }).sort({ ts: 1 }).select('visitorId type ts data').lean();
+
+  const browsers = new Map();
+  let resends = 0;
+  events.forEach((e) => {
+    const b = browsers.get(e.visitorId) || {};
+    browsers.set(e.visitorId, b);
+    if (e.type === 'page_view') {
+      b.opened ??= e.ts.getTime();
+    } else if (e.data.endpoint === '/api/auth/resend-verification') {
+      if (okCall(e)) resends += 1;
+    } else if (e.data.endpoint === '/api/auth/register') {
+      if (okCall(e)) b.created ??= e.ts.getTime();
+    } else if (okCall(e) && b.created != null) {
+      b.verified ??= e.ts.getTime();
+    }
+  });
+  const list = [...browsers.values()];
+  const opened = list.filter((b) => b.opened != null);
+
+  const accounts = await Admin.find({ createdAt: { $gte: range.since, $lt: range.until } }).select('createdAt').lean();
+  const firstVisits = accounts.length === 0 ? [] : await TrackingEvent.aggregate([
+    { $match: { admin: { $in: accounts.map((a) => a._id) }, type: 'page_view', path: '/dashboard', ts: { $gte: range.since } } },
+    { $group: { _id: '$admin', ts: { $min: '$ts' } } },
+  ]);
+  const createdAt = new Map(accounts.map((a) => [String(a._id), a.createdAt.getTime()]));
+  const toDashboard = firstVisits
+    .map((v) => v.ts.getTime() - createdAt.get(String(v._id)))
+    .filter((ms) => ms >= 0);
+
+  return {
+    form: {
+      opened: opened.length,
+      ...spread(opened.filter((b) => b.created > b.opened).map((b) => b.created - b.opened)),
+    },
+    emailLink: spread(list.filter((b) => b.verified != null).map((b) => b.verified - b.created)),
+    resends,
+    dashboard: { accounts: accounts.length, ...spread(toDashboard) },
+  };
+}
+
 module.exports = {
-  SCHOOL_PAGE, rangeFor, overview, pageTimes, sectionTimes, searches, frustration, problemPages, funnels,
+  SCHOOL_PAGE, rangeFor, overview, pageTimes, sectionTimes, searches, frustration, problemPages, funnels, signupTiming,
 };

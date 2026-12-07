@@ -1,6 +1,8 @@
 const insights = require('../../services/insights');
+const mongoose = require('mongoose');
+const TrackingEvent = require('../../models/TrackingEvent');
 const { connectTestDb, clearTestDb, disconnectTestDb } = require('../helpers');
-const { seedVisits, DAY_MS } = require('../trackingFixture');
+const { seedVisits, seedSignups, DAY_MS } = require('../trackingFixture');
 
 beforeAll(connectTestDb);
 beforeEach(() => seedVisits(now));
@@ -92,4 +94,38 @@ test('funnels follow each visit through the steps in order', async () => {
 
   expect(counts('signup')).toEqual([0, 0, 0, 0, 0]);
   expect(steps('signup')[1].ofPrevious).toBe(0);
+});
+
+describe('signupTiming', () => {
+  test('times the form per browser and the dashboard per account', async () => {
+    await clearTestDb();
+    await seedSignups(now);
+    expect(await insights.signupTiming(range)).toEqual({
+      form: { opened: 3, count: 2, medianMs: 65000, p90Ms: 90000 },
+      emailLink: { count: 1, medianMs: 120000, p90Ms: 120000 },
+      resends: 1,
+      dashboard: { accounts: 2, count: 1, medianMs: 260000, p90Ms: 260000 },
+    });
+  });
+
+  test('accounts made before the range are left out', async () => {
+    await clearTestDb();
+    await seedSignups(now);
+    const { form, dashboard } = await insights.signupTiming({ since: new Date(now.getTime() - DAY_MS + 60000), until: now });
+    expect(dashboard).toMatchObject({ accounts: 1, count: 0, medianMs: null });
+    expect(form).toMatchObject({ opened: 0, count: 0 });
+  });
+});
+
+test('a login page view sent after logging in is not the login itself', async () => {
+  await clearTestDb();
+  const admin = new mongoose.Types.ObjectId();
+  const at = (s) => new Date(now.getTime() - 60000 + s * 1000);
+  const base = { visitorId: 'visitor-x', sessionId: 'session-x', expiresAt: new Date(now.getTime() + DAY_MS) };
+  await TrackingEvent.insertMany([
+    { ...base, type: 'page_view', path: '/login', ts: at(0), durationMs: 30000, admin },
+    { ...base, type: 'api_call', path: '/login', ts: at(10), data: { endpoint: '/api/auth/login', method: 'POST', status: 400 } },
+  ]);
+  const { funnels } = await insights.funnels(range);
+  expect(funnels.find((f) => f.id === 'login').steps.map((s) => s.count)).toEqual([1, 1, 0]);
 });

@@ -1,6 +1,6 @@
 const chat = require('../../services/insightsChat');
 const { connectTestDb, clearTestDb, disconnectTestDb } = require('../helpers');
-const { seedVisits } = require('../trackingFixture');
+const { seedVisits, seedSignups } = require('../trackingFixture');
 
 beforeAll(connectTestDb);
 afterEach(clearTestDb);
@@ -23,6 +23,9 @@ describe('matchIntent', () => {
     ['where do people leave', 'leaving'],
     ['any broken buttons?', 'errors'],
     ['does forgot password work', 'passwordReset'],
+    ['how long does sign up take', 'signupTime'],
+    ['how long does it take to sign up?', 'signupTime'],
+    ['how is sign up going', 'signup'],
   ])('"%s" is %s', (question, id) => {
     expect(chat.matchIntent(question)?.id).toBe(id);
   });
@@ -87,6 +90,17 @@ describe('ask', () => {
       'Logged in: 1 of 2 (50%), 20s later (median).',
       '1 visit submitted the form but never got in.',
       '"Invalid email or password" was shown 3 times in 2 visits.',
+    ]);
+  });
+
+  test('sign up timing', async () => {
+    await seedSignups();
+    const result = await chat.ask({ intent: 'signupTime' });
+    expect(result.lines).toEqual([
+      '2 of 3 visitors who opened the sign up page finished the form. It took 1m 5s (median), and 9 in 10 were done within 1m 30s.',
+      'Opening the email link took 2m after signing up (median, same browser only).',
+      'People asked for the email again 1 time.',
+      '1 of 2 new accounts reached the dashboard, 4m 20s after creating the account (median); 9 in 10 within 4m 20s.',
     ]);
   });
 

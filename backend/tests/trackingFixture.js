@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const Admin = require('../models/Admin');
 const TrackingEvent = require('../models/TrackingEvent');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -52,4 +53,34 @@ async function seedVisits(now = new Date()) {
   ]);
 }
 
-module.exports = { seedVisits, DAY_MS };
+const call = (endpoint, status) => ({ data: { endpoint, method: 'POST', status } });
+
+// Three sign ups a day before `now`:
+// P finishes the form in 40s, opens the email link 2m later and reaches the
+// dashboard from another browser 4m 20s after the account was made.
+// Q gets an error, finishes in 90s, asks for the email again and stops. R just looks.
+async function seedSignups(now = new Date()) {
+  const start = now.getTime() - DAY_MS;
+  const event = makeEvent(start, new Date(now.getTime() + 90 * DAY_MS));
+  const p = new mongoose.Types.ObjectId();
+
+  await Admin.collection.insertMany([
+    { _id: p, email: 'p@uniguide.cm', password: 'x', createdAt: new Date(start + 40000) },
+    { email: 'q@uniguide.cm', password: 'x', createdAt: new Date(start + 90000) },
+  ]);
+  await TrackingEvent.insertMany([
+    event('P', 0, 'page_view', '/signup', { durationMs: 40000 }),
+    event('P', 40, 'api_call', '/signup', call('/api/auth/register', 201)),
+    event('P', 160, 'api_call', '/verify-email', call('/api/auth/verify-email', 200)),
+    event('P2', 300, 'page_view', '/dashboard', { durationMs: 5000, admin: p }),
+
+    event('Q', 0, 'page_view', '/signup', { durationMs: 90000 }),
+    event('Q', 30, 'api_call', '/signup', call('/api/auth/register', 409)),
+    event('Q', 90, 'api_call', '/signup', call('/api/auth/register', 201)),
+    event('Q', 200, 'api_call', '/login', call('/api/auth/resend-verification', 200)),
+
+    event('R', 0, 'page_view', '/signup', { durationMs: 8000 }),
+  ]);
+}
+
+module.exports = { seedVisits, seedSignups, DAY_MS };

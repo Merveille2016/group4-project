@@ -1,15 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AuthError, askInsightsRequest, insightQuestionsRequest } from '../api'
-
-const PERIODS = [
-  { days: 1, label: 'Last 24 hours' },
-  { days: 7, label: 'Last 7 days' },
-  { days: 30, label: 'Last 30 days' },
-  { days: 90, label: 'Last 90 days' },
-]
-
-const periodLabel = (days) => PERIODS.find((p) => p.days === days)?.label || `Last ${days} days`
+import { PERIODS, periodLabel } from '../utils/insights'
 
 const WELCOME = {
   from: 'bot',
@@ -71,12 +64,15 @@ function InsightsChat() {
     <section className="panel insights-chat" aria-labelledby="insights-title">
       <div className="panel-heading">
         <h2 id="insights-title">Visitor insights</h2>
-        <label className="period-select">
-          <span className="visually-hidden">Period</span>
-          <select value={days} onChange={(e) => setDays(Number(e.target.value))} disabled={loading}>
-            {PERIODS.map((p) => <option key={p.days} value={p.days}>{p.label}</option>)}
-          </select>
-        </label>
+        <div className="insights-tools">
+          <Link to="/dashboard/insights">See charts →</Link>
+          <label className="period-select">
+            <span className="visually-hidden">Period</span>
+            <select value={days} onChange={(e) => setDays(Number(e.target.value))} disabled={loading}>
+              {PERIODS.map((p) => <option key={p.days} value={p.days}>{p.label}</option>)}
+            </select>
+          </label>
+        </div>
       </div>
 
       <div className="chat-log" ref={logRef} role="log" aria-live="polite">

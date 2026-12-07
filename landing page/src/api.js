@@ -1,4 +1,4 @@
-import { track } from './tracking/tracker'
+import { flush, track } from './tracking/tracker'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
@@ -59,16 +59,26 @@ export function askInsightsRequest({ question, intent, days }) {
   return request('/api/admin/insights/ask', { method: 'POST', body: { question, intent, days }, fallbackError: 'Could not get an answer.' })
 }
 
+export function insightReportRequest(report, days) {
+  return request(`/api/admin/insights/${report}?days=${days}`, { fallbackError: 'Could not load the report.' })
+}
+
+// Events from before a login or logout belong to the old session, so they go out first
+function changingSession(path, options) {
+  flush()
+  return request(path, options)
+}
+
 export function loginRequest(email, password) {
-  return request('/api/auth/login', { method: 'POST', body: { email, password }, fallbackError: 'Login failed. Please try again.', refresh: false })
+  return changingSession('/api/auth/login', { method: 'POST', body: { email, password }, fallbackError: 'Login failed. Please try again.', refresh: false })
 }
 
 export function verifyCodeRequest(code) {
-  return request('/api/auth/2fa/verify', { method: 'POST', body: { code }, fallbackError: 'Could not check the code.', refresh: false })
+  return changingSession('/api/auth/2fa/verify', { method: 'POST', body: { code }, fallbackError: 'Could not check the code.', refresh: false })
 }
 
 export function recoverRequest(code) {
-  return request('/api/auth/2fa/recover', { method: 'POST', body: { code }, fallbackError: 'Could not check the backup code.', refresh: false })
+  return changingSession('/api/auth/2fa/recover', { method: 'POST', body: { code }, fallbackError: 'Could not check the backup code.', refresh: false })
 }
 
 export function forgotPasswordRequest(email) {
@@ -110,7 +120,7 @@ export async function deleteAccountRequest(password) {
 }
 
 export function logoutRequest() {
-  return request('/api/auth/logout', { method: 'POST', refresh: false })
+  return changingSession('/api/auth/logout', { method: 'POST', refresh: false })
 }
 
 // The backend only has the admin register route for now, so student
