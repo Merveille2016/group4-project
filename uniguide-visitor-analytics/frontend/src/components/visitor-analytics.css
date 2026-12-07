@@ -1,0 +1,23 @@
+.va-panel { color: #172033; width: 100%; }
+.va-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; margin-bottom:20px; }
+.va-heading h2 { margin:0 0 6px; font-size:1.5rem; }
+.va-heading p,.va-muted { color:#64748b; margin:0; }
+.va-heading select { padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; }
+.va-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; }
+.va-card { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:18px; display:flex; flex-direction:column; gap:8px; }
+.va-card span { color:#64748b; font-size:.9rem; }
+.va-card strong { font-size:1.8rem; }
+.va-card .va-small-value { font-size:1.1rem; }
+.va-card small { color:#64748b; }
+.va-section { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:18px; margin-top:18px; }
+.va-section h3 { margin:0 0 14px; font-size:1.05rem; }
+.va-table-wrap { overflow-x:auto; }
+.va-table { width:100%; border-collapse:collapse; text-align:left; }
+.va-table th,.va-table td { padding:12px 10px; border-bottom:1px solid #e2e8f0; white-space:nowrap; }
+.va-table th { color:#64748b; font-size:.85rem; }
+.va-bars { display:grid; gap:10px; margin-top:14px; }
+.va-bar-row { display:grid; grid-template-columns:64px 1fr 36px; align-items:center; gap:10px; font-size:.85rem; }
+.va-bar-track { height:12px; background:#e2e8f0; border-radius:99px; overflow:hidden; }
+.va-bar { height:100%; background:#2563eb; border-radius:99px; min-width:2px; }
+.va-error { padding:12px; color:#991b1b; background:#fee2e2; border-radius:8px; }
+@media(max-width:600px) { .va-heading { flex-direction:column; } .va-section { padding:12px; } }
