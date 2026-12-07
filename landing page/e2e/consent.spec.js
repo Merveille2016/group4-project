@@ -97,6 +97,15 @@ test('a browser sending Global Privacy Control is not asked and not tracked', as
   expect(await sent(page)).toEqual([])
 })
 
+test('the banner on the privacy page has no link to itself', async ({ page }) => {
+  await page.goto('/')
+  await expect(banner(page).getByRole('link', { name: 'More details' })).toBeVisible()
+  await banner(page).getByRole('link', { name: 'More details' }).click()
+  await expect(page).toHaveURL(/\/privacy$/)
+  await expect(banner(page)).toBeVisible()
+  await expect(banner(page).getByRole('link', { name: 'More details' })).toHaveCount(0)
+})
+
 test('the privacy page shows the current choice and can change it', async ({ page }) => {
   await page.goto('/')
   await banner(page).getByRole('button', { name: 'No thanks' }).click()

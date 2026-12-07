@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { getConsent, needsChoice, onConsentSettingsOpen, setConsent } from '../tracking/consent'
 import './ConsentBanner.css'
 
@@ -7,6 +7,7 @@ function ConsentBanner() {
   const [open, setOpen] = useState(needsChoice)
   const [reopened, setReopened] = useState(false)
   const bannerRef = useRef(null)
+  const { pathname } = useLocation()
 
   useEffect(() => onConsentSettingsOpen(() => {
     setReopened(true)
@@ -44,7 +45,8 @@ function ConsentBanner() {
       <div className="consent-actions">
         <button type="button" className="consent-decline" onClick={() => choose('denied')}>No thanks</button>
         <button type="button" className="consent-allow" onClick={() => choose('granted')}>Allow</button>
-        <Link className="consent-more" to="/privacy">More details</Link>
+        {/* On the privacy page itself the details are already there */}
+        {pathname !== '/privacy' && <Link className="consent-more" to="/privacy">More details</Link>}
       </div>
     </section>
   )
