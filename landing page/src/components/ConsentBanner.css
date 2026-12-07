@@ -35,6 +35,11 @@
   line-height: 1.55;
 }
 
+.consent-banner a {
+  color: var(--blue);
+  font-weight: 600;
+}
+
 .consent-banner .consent-now {
   margin-top: 6px;
   color: var(--ink);
@@ -43,7 +48,13 @@
 .consent-actions {
   display: flex;
   flex-shrink: 0;
+  align-items: center;
   gap: 10px;
+}
+
+.consent-banner .consent-more {
+  margin-left: 4px;
+  font-size: 13px;
 }
 
 .consent-actions button {
@@ -100,8 +111,18 @@
     padding: 16px;
   }
 
+  .consent-actions {
+    flex-wrap: wrap;
+  }
+
   .consent-actions button {
     flex: 1;
+  }
+
+  .consent-banner .consent-more {
+    flex-basis: 100%;
+    margin: 0;
+    text-align: center;
   }
 
   .footer-link-button {

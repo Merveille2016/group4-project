@@ -12,6 +12,7 @@ import ResetPassword from './pages/ResetPassword'
 import Dashboard from './pages/Dashboard'
 import Insights from './pages/Insights'
 import Visit from './pages/Visit'
+import Privacy from './pages/Privacy'
 import RequireAuth from './auth/RequireAuth'
 import usePageTracking from './tracking/usePageTracking'
 import './App.css'
@@ -30,6 +31,7 @@ function App() {
           <Route path="/signup" element={<Signup />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/privacy" element={<Privacy />} />
           <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
           <Route path="/dashboard/insights" element={<RequireAuth><Insights /></RequireAuth>} />
           <Route path="/dashboard/insights/visits/:sessionId" element={<RequireAuth><Visit /></RequireAuth>} />

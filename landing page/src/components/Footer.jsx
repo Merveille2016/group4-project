@@ -40,7 +40,7 @@ function Footer() {
       <div className="footer-bottom">
         <span>© 2026 UniGuide Cameroon. All rights reserved.</span>
         <span>
-          <a href="#">Privacy Policy</a> <a href="#">Terms of Use</a>
+          <Link to="/privacy">Privacy Policy</Link> <a href="#">Terms of Use</a>
           <button type="button" className="footer-link-button" onClick={openConsentSettings}>Tracking choices</button>
         </span>
       </div>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { getConsent, needsChoice, onConsentSettingsOpen, setConsent } from '../tracking/consent'
 import './ConsentBanner.css'
 
@@ -28,12 +29,10 @@ function ConsentBanner() {
   return (
     <section className="consent-banner" aria-labelledby="consent-title" ref={bannerRef} tabIndex={-1}>
       <div>
-        <h2 id="consent-title">Help us make UniGuide easier to use</h2>
+        <h2 id="consent-title">Help us improve UniGuide</h2>
         <p>
-          With your OK we record how you move around the site: the pages you open, your searches, clicks
-          that don’t work and which form fields show errors. We never record what you type. It shows us where
-          people get stuck. If you log in, it is linked to your account. You can change your mind any time
-          from “Tracking choices” at the bottom of the page.
+          With your OK, we record the pages you visit, your searches and where you get stuck.
+          We never record what you type into forms.
         </p>
         {reopened && current && (
           <p className="consent-now">
@@ -45,6 +44,7 @@ function ConsentBanner() {
       <div className="consent-actions">
         <button type="button" className="consent-decline" onClick={() => choose('denied')}>No thanks</button>
         <button type="button" className="consent-allow" onClick={() => choose('granted')}>Allow</button>
+        <Link className="consent-more" to="/privacy">More details</Link>
       </div>
     </section>
   )

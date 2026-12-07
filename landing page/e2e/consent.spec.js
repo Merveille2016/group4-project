@@ -28,7 +28,7 @@ const hideTab = (page) => page.evaluate(() => {
   document.dispatchEvent(new Event('visibilitychange'))
 })
 
-const banner = (page) => page.getByRole('region', { name: 'Help us make UniGuide easier to use' })
+const banner = (page) => page.getByRole('region', { name: 'Help us improve UniGuide' })
 
 test('nothing is sent until the visitor allows it, then what was waiting is sent', async ({ page }) => {
   await watchTracking(page)
@@ -95,4 +95,17 @@ test('a browser sending Global Privacy Control is not asked and not tracked', as
   await page.locator('.university-grid a').first().click()
   await hideTab(page)
   expect(await sent(page)).toEqual([])
+})
+
+test('the privacy page shows the current choice and can change it', async ({ page }) => {
+  await page.goto('/')
+  await banner(page).getByRole('button', { name: 'No thanks' }).click()
+  await page.getByRole('link', { name: 'Privacy Policy' }).click()
+  await expect(page).toHaveURL(/\/privacy$/)
+  await expect(page.getByRole('heading', { name: 'What we collect and why' })).toBeVisible()
+  await expect(page.getByText('You have said no to tracking on this browser.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Change my choice' }).click()
+  await banner(page).getByRole('button', { name: 'Allow' }).click()
+  await expect(page.getByText('You have allowed tracking on this browser.')).toBeVisible()
 })
