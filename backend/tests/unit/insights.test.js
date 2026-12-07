@@ -181,3 +181,58 @@ describe('schools', () => {
     expect(schools.find((s) => s.slug === 'ictu')).toMatchObject({ views: 2, visitors: 2, perDay: 1 });
   });
 });
+
+describe('busiest', () => {
+  // Times are UTC; Douala is an hour ahead, so 23:30 UTC on the 2nd is the 3rd there
+  const at = (sessionId, visitorId, time, type = 'page_view', path = '/') => ({
+    sessionId, visitorId, type, path, ts: new Date(time), durationMs: type === 'page_view' ? 1000 : undefined, data: {},
+    expiresAt: new Date(now.getTime() + DAY_MS),
+  });
+  const seed = () => TrackingEvent.insertMany([
+    at('session-b1', 'visitor-x', '2026-12-02T17:30:00Z'),
+    at('session-b1', 'visitor-x', '2026-12-02T17:31:00Z', 'search'),
+    at('session-b2', 'visitor-y', '2026-12-02T18:10:00Z', 'page_view', '/universities/ictu'),
+    at('session-b3', 'visitor-x', '2026-12-02T17:50:00Z'),
+    at('session-b4', 'visitor-z', '2026-12-02T23:30:00Z'),
+    at('session-b5', 'visitor-z', '2026-12-05T09:00:00Z'),
+  ]);
+
+  test('counts visits by local day, hour and weekday', async () => {
+    await clearTestDb();
+    await seed();
+    const result = await insights.busiest(
+      { since: new Date('2026-11-30T23:00:00Z'), until: new Date('2026-12-08T23:00:00Z') },
+      { timeZone: 'Africa/Douala' },
+    );
+    const day = (start) => result.series.find((b) => b.start === start);
+
+    expect(result.bucket).toBe('day');
+    expect(result.series[0].start).toBe('2026-12-01');
+    expect(day('2026-12-01')).toEqual({ start: '2026-12-01', visits: 0, visitors: 0, schoolViews: 0, searches: 0 });
+    expect(day('2026-12-02')).toEqual({ start: '2026-12-02', visits: 3, visitors: 2, schoolViews: 1, searches: 1 });
+    expect(day('2026-12-03')).toMatchObject({ visits: 1 });
+    expect(result.busiest).toEqual({ start: '2026-12-02', visits: 3 });
+    expect(result.hours[18]).toBe(2);
+    expect(result.hours[0]).toBe(1);
+    expect(result).toMatchObject({ busiestHour: 18, busiestWeekday: 'Wed' });
+    expect(result.weekdays).toEqual([0, 0, 3, 1, 0, 1, 0]);
+  });
+
+  test('long ranges are grouped by week, starting on Monday', async () => {
+    await clearTestDb();
+    await seed();
+    const result = await insights.busiest(
+      { since: new Date('2026-11-01T23:00:00Z'), until: new Date('2026-12-10T23:00:00Z') },
+      { timeZone: 'Africa/Douala' },
+    );
+    expect(result.bucket).toBe('week');
+    expect(result.series.find((b) => b.start === '2026-11-30')).toMatchObject({ visits: 5, visitors: 3 });
+  });
+
+  test('an empty range has no busiest time', async () => {
+    await clearTestDb();
+    const result = await insights.busiest(range);
+    expect(result).toMatchObject({ busiest: null, busiestHour: null, busiestWeekday: null });
+    expect(result.series.length).toBe(8);
+  });
+});

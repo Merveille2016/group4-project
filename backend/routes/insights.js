@@ -14,6 +14,7 @@ const REPORTS = {
   'signup-timing': insights.signupTiming,
   fields: insights.fields,
   schools: insights.schools,
+  busiest: insights.busiest,
 };
 
 const DEFAULT_DAYS = 7;

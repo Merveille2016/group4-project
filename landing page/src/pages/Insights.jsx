@@ -215,10 +215,115 @@ function SchoolVisitors({ report }) {
   )
 }
 
+const dayLabel = (day, options = { day: 'numeric', month: 'short' }) => new Date(`${day}T12:00:00Z`)
+  .toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' })
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+// One column per item. Hovering, focusing or tapping a column shows its numbers
+// in the line above, which works the same with a mouse, a keyboard or a finger.
+function ColumnChart({ title, items, ticks, tall = false }) {
+  const [active, setActive] = useState(null)
+  const max = Math.max(1, ...items.map((i) => i.value))
+  const shown = items[active] || items.reduce((best, i) => (i.value > best.value ? i : best), items[0])
+
+  return (
+    <figure className="column-chart">
+      <figcaption>{title}</figcaption>
+      <p className="column-readout" aria-live="polite">{shown.detail}</p>
+      <div className={`columns${tall ? ' tall' : ''}`} onMouseLeave={() => setActive(null)}>
+        {items.map((item, i) => (
+          <button
+            type="button"
+            key={item.key}
+            aria-label={item.detail}
+            className={i === active ? 'active' : undefined}
+            onMouseEnter={() => setActive(i)}
+            onFocus={() => setActive(i)}
+            onClick={() => setActive(i)}
+          >
+            <span style={{ height: `${(item.value / max) * 100}%` }} />
+          </button>
+        ))}
+      </div>
+      <div className="column-ticks" aria-hidden="true">
+        {items.map((item, i) => <span key={item.key}>{ticks.includes(i) ? item.label : ''}</span>)}
+      </div>
+    </figure>
+  )
+}
+
+function BusiestPeriods({ report }) {
+  const { series, bucket } = report
+  const total = series.reduce((n, b) => n + b.visits, 0)
+  const unit = bucket === 'week' ? 'Week of ' : ''
+  const last = series.length - 1
+
+  const timeline = series.map((b) => ({
+    key: b.start,
+    label: dayLabel(b.start),
+    value: b.visits,
+    detail: `${unit}${dayLabel(b.start, { weekday: 'short', day: 'numeric', month: 'short' })}: ${plural(b.visits, 'visit')}, ${plural(b.visitors, 'visitor')}, ${plural(b.schoolViews, 'school view')}, ${plural(b.searches, 'search', 'searches')}`,
+  }))
+  const hours = report.hours.map((n, h) => ({
+    key: h,
+    label: String(h).padStart(2, '0'),
+    value: n,
+    detail: `${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00: ${plural(n, 'visit')}`,
+  }))
+  const weekdays = report.weekdays.map((n, d) => ({ key: d, label: WEEKDAYS[d], value: n, detail: `${WEEKDAYS[d]}: ${plural(n, 'visit')}` }))
+
+  return (
+    <section className="panel busiest-panel" aria-labelledby="busiest-title">
+      <h2 id="busiest-title">Busiest periods</h2>
+      {total === 0 ? (
+        <p className="funnel-empty">No visits in the chosen period.</p>
+      ) : (
+        <>
+          <p className="funnel-summary">
+            <strong>{plural(total, 'visit')}</strong>, busiest {bucket === 'week' ? 'week starting' : 'on'} {dayLabel(report.busiest.start, { weekday: 'long', day: 'numeric', month: 'long' })}.
+            Times are in {report.timeZone} time.
+          </p>
+          <ColumnChart
+            title={bucket === 'week' ? 'Visits per week' : 'Visits per day'}
+            items={timeline}
+            ticks={[0, Math.floor(last / 2), last]}
+            tall
+          />
+          <div className="column-pair">
+            <ColumnChart title="By hour of the day" items={hours} ticks={[0, 6, 12, 18, 23]} />
+            <ColumnChart title="By day of the week" items={weekdays} ticks={[0, 1, 2, 3, 4, 5, 6]} />
+          </div>
+          <details className="column-table">
+            <summary>Show as a table</summary>
+            <div className="table-wrap">
+              <table className="school-table fields-table">
+                <thead>
+                  <tr><th>{bucket === 'week' ? 'Week of' : 'Day'}</th><th>Visits</th><th>Visitors</th><th>School views</th><th>Searches</th></tr>
+                </thead>
+                <tbody>
+                  {series.map((b) => (
+                    <tr key={b.start}>
+                      <td>{dayLabel(b.start, { weekday: 'short', day: 'numeric', month: 'short' })}</td>
+                      <td>{b.visits}</td>
+                      <td>{b.visitors}</td>
+                      <td>{b.schoolViews}</td>
+                      <td>{b.searches}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </>
+      )}
+    </section>
+  )
+}
+
 function Insights() {
   const { logout } = useAuth()
   const [days, setDays] = useState(7)
-  const [state, setState] = useState({ loading: true, error: '', funnels: null, timing: null, forms: null, schools: null })
+  const [state, setState] = useState({ loading: true, error: '', funnels: null, timing: null, forms: null, schools: null, busiest: null })
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
@@ -226,10 +331,10 @@ function Insights() {
 
   useEffect(() => {
     let cancelled = false
-    const reports = ['funnels', 'signup-timing', 'fields', 'schools'].map((report) => insightReportRequest(report, days))
+    const reports = ['funnels', 'signup-timing', 'fields', 'schools', 'busiest'].map((report) => insightReportRequest(report, days))
     Promise.all(reports)
-      .then(([funnels, timing, fields, schools]) => {
-        if (!cancelled) setState({ loading: false, error: '', funnels: funnels.funnels, timing, forms: fields.forms, schools })
+      .then(([funnels, timing, fields, schools, busiest]) => {
+        if (!cancelled) setState({ loading: false, error: '', funnels: funnels.funnels, timing, forms: fields.forms, schools, busiest })
       })
       .catch((err) => {
         if (cancelled) return
@@ -270,6 +375,7 @@ function Insights() {
         {state.funnels && <FunnelChart funnels={state.funnels} />}
         {state.forms && <FormFields forms={state.forms} />}
         {state.schools && <SchoolVisitors report={state.schools} />}
+        {state.busiest && <BusiestPeriods report={state.busiest} />}
       </div>
     </main>
   )

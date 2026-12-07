@@ -43,6 +43,8 @@ module.exports = {
   tracking: {
     retentionDays: num(process.env.TRACKING_RETENTION_DAYS, 90),
     maxBatch: 50,
+    // Days and hours in the reports are counted in this time zone
+    timeZone: process.env.TRACKING_TIME_ZONE || 'Africa/Douala',
   },
 
   password: {

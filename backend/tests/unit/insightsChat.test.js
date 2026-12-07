@@ -28,6 +28,8 @@ describe('matchIntent', () => {
     ['how is sign up going', 'signup'],
     ['which fields do people struggle with', 'fields'],
     ['which schools get the most visitors', 'schools'],
+    ['when is the site busiest', 'busiest'],
+    ['what time do people visit', 'busiest'],
     ['how many visitors per school', 'schools'],
     ['can people find a school', 'findSchool'],
     ['is the confirm password box confusing', 'fields'],
@@ -130,6 +132,14 @@ describe('ask', () => {
       'Most visited: ICTU (2 visitors, about 0.4 a day, 40s per visit); UB (1 visitor, about 0.1 a day, 20s per visit).',
       "1 view landed on a school page that doesn't exist.",
     ]);
+  });
+
+  test('busiest times', async () => {
+    await seedVisits();
+    const result = await chat.ask({ intent: 'busiest' });
+    expect(result.lines).toHaveLength(2);
+    expect(result.lines[0]).toMatch(/^The busiest day was \w{3} \d{1,2} \w{3}, with 4 visits \(about 0\.5 a day on average\)\.$/);
+    expect(result.lines[1]).toMatch(/^Most visits start between \d\d:00 and \d\d:00, and \w+day is the busiest day of the week \(Africa\/Douala time\)\.$/);
   });
 
   test('a period in the question wins over the one sent', async () => {

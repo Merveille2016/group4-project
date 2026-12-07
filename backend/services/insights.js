@@ -1,3 +1,4 @@
+const config = require('../config');
 const Admin = require('../models/Admin');
 const TrackingEvent = require('../models/TrackingEvent');
 
@@ -594,7 +595,85 @@ async function schools(range) {
   };
 }
 
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+// Splits a time into the local day, hour and weekday the reports count by
+function localClock(timeZone) {
+  const format = new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23', weekday: 'short',
+  });
+  return (date) => {
+    const parts = Object.fromEntries(format.formatToParts(date).map((p) => [p.type, p.value]));
+    return { day: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour), weekday: WEEKDAYS.indexOf(parts.weekday) };
+  };
+}
+
+// The Monday of the week a "YYYY-MM-DD" day falls in
+function weekOf(day) {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  return date.toISOString().slice(0, 10);
+}
+
+// A visit counts on the day and hour it started. Over a month, days are
+// grouped into weeks so the chart stays readable.
+async function busiest(range, { timeZone = config.tracking.timeZone } = {}) {
+  const clock = localClock(timeZone);
+  const days = Math.max(1, Math.round((range.until - range.since) / DAY_MS));
+  const bucket = days > 31 ? 'week' : 'day';
+  const bucketOf = (day) => (bucket === 'week' ? weekOf(day) : day);
+
+  // Every bucket in the range, so quiet days show as zero
+  const buckets = new Map();
+  for (let t = range.since.getTime(); t <= range.until.getTime(); t += DAY_MS / 4) {
+    const key = bucketOf(clock(new Date(t)).day);
+    if (!buckets.has(key)) buckets.set(key, { start: key, visits: 0, visitors: new Set(), schoolViews: 0, searches: 0 });
+  }
+  const hours = Array(24).fill(0);
+  const weekdays = Array(7).fill(0);
+
+  const [visits, events] = await Promise.all([
+    TrackingEvent.aggregate([
+      { $match: inRange(range) },
+      { $group: { _id: '$sessionId', start: { $min: '$ts' }, visitorId: { $first: '$visitorId' } } },
+    ]),
+    TrackingEvent.find({
+      ...inRange(range),
+      $or: [{ type: 'search' }, { type: 'page_view', path: /^\/universities\//, 'data.resumed': { $ne: true } }],
+    }).select('type ts').lean(),
+  ]);
+
+  visits.forEach((v) => {
+    const local = clock(v.start);
+    const b = buckets.get(bucketOf(local.day));
+    if (b) {
+      b.visits += 1;
+      b.visitors.add(v.visitorId);
+    }
+    hours[local.hour] += 1;
+    weekdays[local.weekday] += 1;
+  });
+  events.forEach((e) => {
+    const b = buckets.get(bucketOf(clock(e.ts).day));
+    if (b) b[e.type === 'search' ? 'searches' : 'schoolViews'] += 1;
+  });
+
+  const series = [...buckets.values()].map((b) => ({ ...b, visitors: b.visitors.size }));
+  const top = series.reduce((best, b) => (b.visits > (best?.visits || 0) ? b : best), null);
+  const busiestOf = (counts) => (Math.max(...counts) > 0 ? counts.indexOf(Math.max(...counts)) : null);
+  return {
+    timeZone,
+    bucket,
+    series,
+    busiest: top && { start: top.start, visits: top.visits },
+    hours,
+    busiestHour: busiestOf(hours),
+    weekdays,
+    busiestWeekday: busiestOf(weekdays) === null ? null : WEEKDAYS[busiestOf(weekdays)],
+  };
+}
+
 module.exports = {
   SCHOOL_PAGE, rangeFor, overview, pageTimes, sectionTimes, searches, frustration, problemPages, funnels, signupTiming,
-  fields, schools,
+  fields, schools, busiest,
 };

@@ -41,6 +41,11 @@ function duration(ms) {
   return minutes % 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${Math.floor(minutes / 60)}h`;
 }
 
+const WEEKDAY_NAMES = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
+const dayLabel = (day) => new Date(`${day}T12:00:00Z`)
+  .toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const hourLabel = (hour) => `${String(hour).padStart(2, '0')}:00`;
+
 const period = (days) => (days === 1 ? 'the last day' : `the last ${days} days`);
 const noVisits = (days) => [`No visits were recorded in ${period(days)} yet.`];
 
@@ -238,6 +243,38 @@ const INTENTS = [
       ];
       const missing = schools.filter((s) => s.notFound).reduce((n, s) => n + s.views, 0);
       if (missing > 0) lines.push(`${plural(missing, 'view')} landed on a school page that doesn't exist.`);
+      return lines;
+    },
+  },
+  {
+    id: 'busiest',
+    topic: true,
+    label: 'When is the site busiest?',
+    keywords: ['busiest', 'busy', 'peak', 'what time', 'which day', 'trend', 'over time', 'daily', 'weekly', 'season', 'most active'],
+    async answer(range, days) {
+      const r = await insights.busiest(range);
+      const total = r.series.reduce((n, b) => n + b.visits, 0);
+      if (total === 0) return noVisits(days);
+
+      const lines = [];
+      if (r.series.length > 1) {
+        const average = Math.round((total / r.series.length) * 10) / 10;
+        const when = r.bucket === 'week' ? `week was the one starting ${dayLabel(r.busiest.start)}` : `day was ${dayLabel(r.busiest.start)}`;
+        lines.push(`The busiest ${when}, with ${plural(r.busiest.visits, 'visit')} (about ${average} a ${r.bucket} on average).`);
+      }
+      const weekday = days >= 7 ? `, and ${WEEKDAY_NAMES[r.busiestWeekday]} is the busiest day of the week` : '';
+      lines.push(`Most visits start between ${hourLabel(r.busiestHour)} and ${hourLabel((r.busiestHour + 1) % 24)}${weekday} (${r.timeZone} time).`);
+
+      // Compare the two halves of the period to see which way it is going
+      if (r.series.length >= 4 && total >= MIN_SAMPLE * 2) {
+        const half = Math.floor(r.series.length / 2);
+        const first = r.series.slice(0, half).reduce((n, b) => n + b.visits, 0);
+        const second = r.series.slice(-half).reduce((n, b) => n + b.visits, 0);
+        const change = first ? Math.round(((second - first) / first) * 100) : null;
+        if (change === null) lines.push('All the visits came in the second half of the period.');
+        else if (Math.abs(change) < 10) lines.push('Visits stayed about the same through the period.');
+        else lines.push(`Visits went ${change > 0 ? 'up' : 'down'} ${Math.abs(change)}% in the second half of the period.`);
+      }
       return lines;
     },
   },
