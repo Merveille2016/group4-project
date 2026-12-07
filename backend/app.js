@@ -6,6 +6,7 @@ const config = require('./config');
 const { protect } = require('./middleware/authMiddleware');
 const { createAuthRouter } = require('./routes/auth');
 const { createTwoFactorRouter } = require('./routes/twoFactor');
+const { createUniversitiesRouter } = require('./routes/universities');
 const { createMailer } = require('./services/mailer');
 
 // Builds the app without connecting to MongoDB, so tests can make a fresh one
@@ -45,6 +46,7 @@ function createApp({ sessionStore, mailer = createMailer(), rateLimits = {} } = 
   const limits = { ...config.rateLimits, ...rateLimits };
   app.use('/api/auth/2fa', createTwoFactorRouter({ rateLimits: limits }));
   app.use('/api/auth', createAuthRouter({ mailer, rateLimits: limits }));
+  app.use('/api/universities', createUniversitiesRouter());
 
   app.get('/api/admin/secret-dashboard', protect, (req, res) => {
     res.json({

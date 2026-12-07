@@ -24,13 +24,14 @@ describe('migration runner', () => {
       '001-admin-security-fields',
       '002-auth-token-collections',
       '003-two-factor',
+      '004-universities',
     ]);
   });
 
   test('applies pending migrations once and records them', async () => {
-    expect(await pendingMigrations(db)).toHaveLength(3);
+    expect(await pendingMigrations(db)).toHaveLength(4);
 
-    expect(await migrateUp(db)).toEqual(['001-admin-security-fields', '002-auth-token-collections', '003-two-factor']);
+    expect(await migrateUp(db)).toEqual(['001-admin-security-fields', '002-auth-token-collections', '003-two-factor', '004-universities']);
     expect(await pendingMigrations(db)).toEqual([]);
     expect(await migrateUp(db)).toEqual([]);
 
@@ -40,8 +41,9 @@ describe('migration runner', () => {
 
   test('migrateDown reverts the most recent migration only', async () => {
     await migrateUp(db);
+    expect(await migrateDown(db)).toBe('004-universities');
     expect(await migrateDown(db)).toBe('003-two-factor');
-    expect(await pendingMigrations(db)).toEqual(['003-two-factor']);
+    expect(await pendingMigrations(db)).toEqual(['003-two-factor', '004-universities']);
     expect(await migrateDown(db)).toBe('002-auth-token-collections');
     expect(await migrateDown(db)).toBe('001-admin-security-fields');
     expect(await migrateDown(db)).toBeNull();
