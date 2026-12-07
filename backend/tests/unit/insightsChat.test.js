@@ -1,6 +1,6 @@
 const chat = require('../../services/insightsChat');
 const { connectTestDb, clearTestDb, disconnectTestDb } = require('../helpers');
-const { seedVisits, seedSignups } = require('../trackingFixture');
+const { seedVisits, seedSignups, seedFields } = require('../trackingFixture');
 
 beforeAll(connectTestDb);
 afterEach(clearTestDb);
@@ -26,8 +26,14 @@ describe('matchIntent', () => {
     ['how long does sign up take', 'signupTime'],
     ['how long does it take to sign up?', 'signupTime'],
     ['how is sign up going', 'signup'],
+    ['which fields do people struggle with', 'fields'],
+    ['is the confirm password box confusing', 'fields'],
   ])('"%s" is %s', (question, id) => {
     expect(chat.matchIntent(question)?.id).toBe(id);
+  });
+
+  test('words that only contain "form" are not about form fields', () => {
+    expect(chat.matchIntent('how is the platform performing')?.id).not.toBe('fields');
   });
 
   test('nothing for unrelated questions', () => {
@@ -101,6 +107,15 @@ describe('ask', () => {
       'Opening the email link took 2m after signing up (median, same browser only).',
       'People asked for the email again 1 time.',
       '1 of 2 new accounts reached the dashboard, 4m 20s after creating the account (median); 9 in 10 within 4m 20s.',
+    ]);
+  });
+
+  test('form fields', async () => {
+    await seedFields();
+    const result = await chat.ask({ intent: 'fields' });
+    expect(result.lines).toEqual([
+      '"Confirm password" on the sign up page: 1 visit stopped there, "Passwords do not match." showed 2 times, 10 corrections, 9s spent in it (median).',
+      '"Code" on the login page: 1 visit stopped there, "That code is not right. Please try again." showed 1 time, 2 corrections, 8s spent in it (median).',
     ]);
   });
 

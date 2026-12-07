@@ -470,6 +470,88 @@ async function signupTiming(range) {
   };
 }
 
+const topCounts = (counts) => [...counts]
+  .sort((a, b) => b[1] - a[1])
+  .slice(0, 3)
+  .map(([message, count]) => ({ message, count }));
+const sum = (values) => values.reduce((total, n) => total + n, 0);
+
+// A field event is stamped with when the field was entered, so a submit made
+// from inside it comes after it in time. Leaving without a successful submit
+// only counts on pages whose forms send something, so the home search doesn't.
+async function fields(range) {
+  const events = await TrackingEvent.find({ ...inRange(range), type: { $in: ['field', 'form_error', 'api_call'] } })
+    .sort({ ts: 1 })
+    .select('sessionId type path ts durationMs data')
+    .lean();
+
+  const stats = new Map();
+  const visits = new Map();
+  const formPages = new Set();
+  const statFor = (page, field) => {
+    const key = `${page}\n${field}`;
+    if (!stats.has(key)) {
+      stats.set(key, { page, field, times: [], sessions: new Set(), deletes: 0, errors: new Map(), abandoned: 0 });
+    }
+    return stats.get(key);
+  };
+
+  events.forEach((e) => {
+    const visit = visits.get(`${e.sessionId}\n${e.path}`);
+    if (e.type === 'api_call') {
+      formPages.add(e.path);
+      if (visit && okCall(e)) visit.submitted = true;
+      return;
+    }
+    if (!e.data.field) return;
+    const stat = statFor(e.path, e.data.field);
+    const message = e.type === 'form_error' ? e.data.message : e.data.invalid && e.data.message;
+    if (message) stat.errors.set(message, (stat.errors.get(message) || 0) + 1);
+    if (e.type !== 'field') return;
+
+    stat.times.push(e.durationMs);
+    stat.sessions.add(e.sessionId);
+    stat.deletes += e.data.deletes || 0;
+    // Typing again after a submit, like the code step after the password, starts over
+    visits.set(`${e.sessionId}\n${e.path}`, { page: e.path, lastField: e.data.field, submitted: false });
+  });
+
+  const visitsByPage = new Map();
+  visits.forEach((visit) => {
+    const page = visitsByPage.get(visit.page) || { sessions: 0, abandoned: 0 };
+    visitsByPage.set(visit.page, page);
+    page.sessions += 1;
+    if (!visit.submitted && formPages.has(visit.page)) {
+      page.abandoned += 1;
+      statFor(visit.page, visit.lastField).abandoned += 1;
+    }
+  });
+
+  const forms = new Map();
+  stats.forEach((s) => {
+    if (!forms.has(s.page)) forms.set(s.page, { page: s.page, ...(visitsByPage.get(s.page) || { sessions: 0, abandoned: 0 }), fields: [] });
+    forms.get(s.page).fields.push({
+      field: s.field,
+      focuses: s.times.length,
+      sessions: s.sessions.size,
+      medianMs: roundMs(median(s.times)),
+      deletes: s.deletes,
+      errors: sum([...s.errors.values()]),
+      topErrors: topCounts(s.errors),
+      abandoned: s.abandoned,
+    });
+  });
+
+  // The fields that lose people or show errors come first
+  const trouble = (a, b) => b.abandoned - a.abandoned || b.errors - a.errors || b.medianMs - a.medianMs;
+  return {
+    forms: [...forms.values()]
+      .map((form) => ({ ...form, fields: form.fields.sort(trouble) }))
+      .sort((a, b) => b.sessions - a.sessions),
+  };
+}
+
 module.exports = {
   SCHOOL_PAGE, rangeFor, overview, pageTimes, sectionTimes, searches, frustration, problemPages, funnels, signupTiming,
+  fields,
 };

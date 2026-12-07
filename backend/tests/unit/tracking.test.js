@@ -62,6 +62,24 @@ describe('cleanBatch', () => {
     expect(docs.every((d) => d.ts.getTime() === now.getTime())).toBe(true);
   });
 
+  test('field events keep the label and counts, never a value', () => {
+    const docs = cleanBatch(batch(
+      {
+        type: 'field', path: '/signup', durationMs: 4000,
+        data: { field: 'Confirm password', inputs: 12, deletes: 3, invalid: true, message: 'Passwords do not match.', value: 'secret' },
+      },
+      { type: 'field', path: '/signup', durationMs: 4000, data: { inputs: 2 } },
+      { type: 'field', path: '/signup', data: { field: 'Email' } },
+      { type: 'form_error', path: '/login', data: { field: 'Code', message: 'That code is not right.' } },
+      { type: 'form_error', path: '/login', data: { field: 'Code' } },
+    ), now);
+    expect(docs.map((d) => d.data)).toEqual([
+      { field: 'Confirm password', inputs: 12, deletes: 3, invalid: true, message: 'Passwords do not match.' },
+      { field: 'Code', message: 'That code is not right.' },
+    ]);
+    expect(docs[0].durationMs).toBe(4000);
+  });
+
   test('rejects malformed batches', () => {
     const event = { type: 'js_error', path: '/' };
     expect(cleanBatch(null, now)).toBeNull();

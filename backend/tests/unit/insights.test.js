@@ -2,7 +2,7 @@ const insights = require('../../services/insights');
 const mongoose = require('mongoose');
 const TrackingEvent = require('../../models/TrackingEvent');
 const { connectTestDb, clearTestDb, disconnectTestDb } = require('../helpers');
-const { seedVisits, seedSignups, DAY_MS } = require('../trackingFixture');
+const { seedVisits, seedSignups, seedFields, DAY_MS } = require('../trackingFixture');
 
 beforeAll(connectTestDb);
 beforeEach(() => seedVisits(now));
@@ -128,4 +128,34 @@ test('a login page view sent after logging in is not the login itself', async ()
   ]);
   const { funnels } = await insights.funnels(range);
   expect(funnels.find((f) => f.id === 'login').steps.map((s) => s.count)).toEqual([1, 1, 0]);
+});
+
+describe('fields', () => {
+  test('finds the fields people struggle with and where they stop', async () => {
+    await clearTestDb();
+    await seedFields(now);
+    const { forms } = await insights.fields(range);
+    const form = (page) => forms.find((f) => f.page === page);
+
+    expect(forms[0]).toMatchObject({ page: '/signup', sessions: 2, abandoned: 1 });
+    expect(form('/signup').fields[0]).toEqual({
+      field: 'Confirm password',
+      focuses: 3,
+      sessions: 2,
+      medianMs: 9000,
+      deletes: 10,
+      errors: 2,
+      topErrors: [{ message: 'Passwords do not match.', count: 2 }],
+      abandoned: 1,
+    });
+    expect(form('/login')).toMatchObject({ sessions: 1, abandoned: 1 });
+    expect(form('/login').fields[0]).toMatchObject({ field: 'Code', errors: 1, abandoned: 1 });
+    // The home search sends nothing to the server, so nobody "abandons" it
+    expect(form('/')).toMatchObject({ sessions: 1, abandoned: 0 });
+  });
+
+  test('an empty range has no forms', async () => {
+    await clearTestDb();
+    expect(await insights.fields(range)).toEqual({ forms: [] });
+  });
 });

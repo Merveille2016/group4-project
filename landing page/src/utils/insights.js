@@ -18,3 +18,15 @@ export function duration(ms) {
 }
 
 export const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`
+
+const PAGE_NAMES = {
+  '/': 'Home search',
+  '/login': 'Log in',
+  '/signup': 'Sign up',
+  '/forgot-password': 'Forgot password',
+  '/reset-password': 'Reset password',
+  '/verify-email': 'Verify email',
+  '/dashboard': 'Dashboard',
+}
+
+export const pageName = (page) => PAGE_NAMES[page] || page

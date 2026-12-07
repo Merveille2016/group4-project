@@ -83,4 +83,36 @@ async function seedSignups(now = new Date()) {
   ]);
 }
 
-module.exports = { seedVisits, seedSignups, DAY_MS };
+const field = (name, durationMs, data = {}) => ({ durationMs, data: { field: name, inputs: 5, deletes: 0, ...data } });
+const mismatch = { invalid: true, message: 'Passwords do not match.' };
+
+// F1 signs up after fixing "Confirm password". F2 gives up there. F3 gets
+// past the password but gives up at the code. F4 types in the home search.
+async function seedFields(now = new Date()) {
+  const event = makeEvent(now.getTime() - DAY_MS, new Date(now.getTime() + 90 * DAY_MS));
+
+  await TrackingEvent.insertMany([
+    event('F1', 0, 'field', '/signup', field('Full name', 3000)),
+    event('F1', 4, 'field', '/signup', field('Email', 5000)),
+    event('F1', 10, 'field', '/signup', field('Password', 6000)),
+    event('F1', 17, 'field', '/signup', field('Confirm password', 9000, { deletes: 4, ...mismatch })),
+    event('F1', 30, 'field', '/signup', field('Confirm password', 3000)),
+    event('F1', 40, 'api_call', '/signup', call('/api/auth/register', 201)),
+
+    event('F2', 100, 'field', '/signup', field('Full name', 2000)),
+    event('F2', 103, 'field', '/signup', field('Email', 4000)),
+    event('F2', 108, 'field', '/signup', field('Password', 5000)),
+    event('F2', 114, 'field', '/signup', field('Confirm password', 12000, { deletes: 6, ...mismatch })),
+
+    event('F3', 200, 'field', '/login', field('Email', 2000)),
+    event('F3', 203, 'field', '/login', field('Password', 3000)),
+    event('F3', 207, 'api_call', '/login', call('/api/auth/login', 200)),
+    event('F3', 209, 'field', '/login', field('Code', 8000, { deletes: 2 })),
+    event('F3', 215, 'api_call', '/login', call('/api/auth/2fa/verify', 400)),
+    event('F3', 215, 'form_error', '/login', { data: { field: 'Code', message: 'That code is not right. Please try again.' } }),
+
+    event('F4', 300, 'field', '/', field('Filter universities', 4000)),
+  ]);
+}
+
+module.exports = { seedVisits, seedSignups, seedFields, DAY_MS };

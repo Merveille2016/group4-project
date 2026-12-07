@@ -10,6 +10,9 @@ const SECTION_THRESHOLDS = Array.from({ length: 21 }, (_, i) => i / 20)
 
 const CLICKABLE = 'a, button, summary, [role="button"], [role="link"], [role="tab"]'
 const FORM_FIELDS = 'input, select, textarea, label'
+const TYPED_FIELDS = 'input:not([type=hidden], [type=submit], [type=button], [type=checkbox], [type=radio]), select, textarea'
+// A form error counts against the field used just before it
+const ERROR_FIELD_MS = 60 * 1000
 
 let queue = []
 let installed = false
@@ -23,6 +26,8 @@ let page = null
 let sectionObserver = null
 let sectionTimes = new Map()
 let recentClicks = []
+let field = null
+let lastField = null
 
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
 
@@ -157,6 +162,7 @@ function endPage() {
 export function startPage(path) {
   // StrictMode runs effects twice in development
   if (path === currentPath) return
+  endField()
   endPage()
   previousPath = currentPath
   currentPath = path
@@ -209,8 +215,68 @@ function onClick(event) {
   checkDeadClick(event.target)
 }
 
+// A field is named by its label. What people type is never read, only how
+// often they typed or deleted.
+function fieldName(el) {
+  const label = el.labels?.[0]?.textContent || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.name || el.id
+  return label ? label.trim().replace(/\s+/g, ' ').slice(0, 80) : 'Unnamed field'
+}
+
+function errorFor(el) {
+  const id = el.getAttribute('aria-describedby')?.split(' ')[0]
+  const node = id ? document.getElementById(id) : el.closest('.field')?.querySelector('.field-error')
+  return node?.textContent.trim().slice(0, 200) || undefined
+}
+
+function onFocusIn(event) {
+  const el = event.target
+  if (!(el instanceof Element) || !el.matches(TYPED_FIELDS) || !el.closest('form') || field?.el === el) return
+  endField()
+  field = { el, name: fieldName(el), start: performance.now(), inputs: 0, deletes: 0 }
+}
+
+function onInput(event) {
+  if (event.target !== field?.el) return
+  field.inputs += 1
+  if (event.inputType?.startsWith('delete')) field.deletes += 1
+}
+
+// The error still showing when someone leaves a field is one they didn't fix there
+function endField() {
+  if (!field) return
+  const { el, name, start, inputs, deletes } = field
+  field = null
+  lastField = { name, at: Date.now() }
+  const durationMs = Math.round(performance.now() - start)
+  const invalid = el.getAttribute('aria-invalid') === 'true'
+  const data = { field: name, inputs, deletes, invalid: invalid || undefined, message: invalid ? errorFor(el) : undefined }
+  push({ type: 'field', ts: Date.now() - durationMs, durationMs, data })
+}
+
+function watchFormErrors() {
+  new MutationObserver((mutations) => {
+    const used = field?.name || (lastField && Date.now() - lastField.at < ERROR_FIELD_MS ? lastField.name : null)
+    if (!used) return
+    const alerts = new Set()
+    mutations.forEach((m) => {
+      const node = m.type === 'characterData' ? m.target.parentElement : m.target
+      const alert = node?.closest?.('[role="alert"]')
+      if (alert) alerts.add(alert)
+      m.addedNodes.forEach((added) => {
+        if (added instanceof Element) added.querySelectorAll('[role="alert"]').forEach((a) => alerts.add(a))
+        if (added instanceof Element && added.matches('[role="alert"]')) alerts.add(added)
+      })
+    })
+    alerts.forEach((alert) => {
+      const message = alert.textContent.trim().slice(0, 200)
+      if (message) track('form_error', { field: used, message })
+    })
+  }).observe(document.body, { subtree: true, childList: true, characterData: true })
+}
+
 function onVisibility() {
   if (document.visibilityState === 'hidden') {
+    endField()
     endPage()
     flush()
   } else {
@@ -223,7 +289,11 @@ export function installTracking() {
   installed = true
   document.addEventListener('visibilitychange', onVisibility)
   document.addEventListener('click', onClick, true)
-  window.addEventListener('pagehide', () => { endPage(); flush() })
+  document.addEventListener('focusin', onFocusIn)
+  document.addEventListener('focusout', (event) => { if (event.target === field?.el) endField() })
+  document.addEventListener('input', onInput, true)
+  watchFormErrors()
+  window.addEventListener('pagehide', () => { endField(); endPage(); flush() })
   window.addEventListener('error', (event) => track('js_error', { message: String(event.message || 'Unknown error').slice(0, 200) }))
   window.addEventListener('unhandledrejection', (event) => {
     track('js_error', { message: String(event.reason?.message || event.reason || 'Unhandled rejection').slice(0, 200) })

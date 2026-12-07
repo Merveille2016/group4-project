@@ -194,6 +194,34 @@ const INTENTS = [
     },
   },
   {
+    id: 'fields',
+    topic: true,
+    label: 'Which form fields give people trouble?',
+    keywords: ['field', 'input', 'typing', 'confirm password', 'otp', 'form field', 'filling in', 'fill in'],
+    async answer(range, days) {
+      const { forms } = await insights.fields(range);
+      if (forms.length === 0) return [`Nobody filled in a form in ${period(days)}.`];
+      const worst = forms
+        .flatMap((form) => form.fields.map((field) => ({ ...field, page: form.page })))
+        .filter((f) => f.abandoned > 0 || f.errors > 0)
+        .sort((a, b) => b.abandoned - a.abandoned || b.errors - a.errors)
+        .slice(0, 3);
+      if (worst.length === 0) {
+        const slowest = forms.flatMap((form) => form.fields.map((field) => ({ ...field, page: form.page })))
+          .sort((a, b) => b.medianMs - a.medianMs)[0];
+        return [`No field made anyone give up or showed an error. The slowest is "${slowest.field}" on ${pageName(slowest.page)} (${duration(slowest.medianMs)} median).`];
+      }
+      return worst.map((f) => {
+        const parts = [];
+        if (f.abandoned > 0) parts.push(`${plural(f.abandoned, 'visit')} stopped there`);
+        if (f.topErrors.length > 0) parts.push(`"${f.topErrors[0].message}" showed ${plural(f.topErrors[0].count, 'time')}`);
+        if (f.deletes > 0) parts.push(`${plural(f.deletes, 'correction')}`);
+        if (f.medianMs != null) parts.push(`${duration(f.medianMs)} spent in it (median)`);
+        return `"${f.field}" on ${pageName(f.page)}: ${parts.join(', ')}.`;
+      });
+    },
+  },
+  {
     id: 'search',
     topic: true,
     label: 'What are people searching for?',

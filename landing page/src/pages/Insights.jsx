@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AuthError, insightReportRequest } from '../api'
-import { PERIODS, duration, plural } from '../utils/insights'
+import { PERIODS, duration, pageName, plural } from '../utils/insights'
 import './Dashboard.css'
 import './Insights.css'
 
@@ -104,10 +104,66 @@ function FunnelChart({ funnels }) {
   )
 }
 
+function FormFields({ forms }) {
+  const [selected, setSelected] = useState(null)
+  const form = forms.find((f) => f.page === selected) || forms[0]
+
+  return (
+    <section className="panel fields-panel" aria-labelledby="fields-title">
+      <h2 id="fields-title">Form fields</h2>
+      {!form ? (
+        <p className="funnel-empty">Nobody filled in a form in the chosen period.</p>
+      ) : (
+        <>
+          <div className="funnel-picker" role="group" aria-label="Form">
+            {forms.map((f) => (
+              <button type="button" key={f.page} aria-pressed={f.page === form.page} onClick={() => setSelected(f.page)}>
+                {pageName(f.page)}
+              </button>
+            ))}
+          </div>
+          <p className="funnel-summary">
+            <strong>{plural(form.sessions, 'visit')}</strong> used this form.
+            {form.abandoned > 0 && <> {plural(form.abandoned, 'visit')} left without sending it.</>}
+          </p>
+          <div className="table-wrap">
+            <table className="school-table fields-table">
+              <thead>
+                <tr>
+                  <th>Field</th>
+                  <th>Stopped here</th>
+                  <th>Errors</th>
+                  <th>Time in it</th>
+                  <th>Corrections</th>
+                </tr>
+              </thead>
+              <tbody>
+                {form.fields.map((f) => (
+                  <tr key={f.field}>
+                    <td>
+                      <strong>{f.field}</strong>
+                      {f.topErrors[0] && <span className="field-note">“{f.topErrors[0].message}”</span>}
+                    </td>
+                    <td className={f.abandoned > 0 ? 'bad' : undefined}>{f.abandoned}</td>
+                    <td className={f.errors > 0 ? 'bad' : undefined}>{f.errors}</td>
+                    <td>{duration(f.medianMs)}</td>
+                    <td>{f.deletes}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="fields-help">Time is the median per visit. Corrections count deletions. Nothing people type is recorded.</p>
+        </>
+      )}
+    </section>
+  )
+}
+
 function Insights() {
   const { logout } = useAuth()
   const [days, setDays] = useState(7)
-  const [state, setState] = useState({ loading: true, error: '', funnels: null, timing: null })
+  const [state, setState] = useState({ loading: true, error: '', funnels: null, timing: null, forms: null })
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
@@ -115,9 +171,10 @@ function Insights() {
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([insightReportRequest('funnels', days), insightReportRequest('signup-timing', days)])
-      .then(([funnels, timing]) => {
-        if (!cancelled) setState({ loading: false, error: '', funnels: funnels.funnels, timing })
+    const reports = ['funnels', 'signup-timing', 'fields'].map((report) => insightReportRequest(report, days))
+    Promise.all(reports)
+      .then(([funnels, timing, fields]) => {
+        if (!cancelled) setState({ loading: false, error: '', funnels: funnels.funnels, timing, forms: fields.forms })
       })
       .catch((err) => {
         if (cancelled) return
@@ -156,6 +213,7 @@ function Insights() {
 
         {state.timing && <SignupTiming report={state.timing} />}
         {state.funnels && <FunnelChart funnels={state.funnels} />}
+        {state.forms && <FormFields forms={state.forms} />}
       </div>
     </main>
   )

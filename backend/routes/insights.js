@@ -12,6 +12,7 @@ const REPORTS = {
   'problem-pages': insights.problemPages,
   funnels: insights.funnels,
   'signup-timing': insights.signupTiming,
+  fields: insights.fields,
 };
 
 const DEFAULT_DAYS = 7;

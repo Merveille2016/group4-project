@@ -23,8 +23,12 @@ const EVENT_FIELDS = {
   dead_click: { target: text(120) },
   api_call: { endpoint: apiPath, method: text(10), status: count(599), message: text(150) },
   js_error: { message: text(200) },
+  // Fields are named by their label; what people type is never sent
+  field: { field: text(80), inputs: count(100000), deletes: count(100000), invalid: flag, message: text(200) },
+  form_error: { field: text(80), message: text(200) },
 };
-const TIMED = new Set(['page_view', 'section_view']);
+const TIMED = new Set(['page_view', 'section_view', 'field']);
+const REQUIRED = { section_view: 'section', field: 'field', form_error: 'message' };
 
 // Client clocks can be wrong, so far off times are replaced with the server's
 function eventTime(value, now) {
@@ -44,7 +48,7 @@ function cleanEvent(event, now) {
     const value = clean(event.data?.[key]);
     if (value !== undefined) data[key] = value;
   });
-  if (event.type === 'section_view' && !data.section) return null;
+  if (REQUIRED[event.type] && !data[REQUIRED[event.type]]) return null;
 
   const doc = { type: event.type, path, ts: eventTime(event.ts, now), data };
   if (TIMED.has(event.type)) {
