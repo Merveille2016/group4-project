@@ -49,3 +49,11 @@ const PROBLEM_NAMES = {
 export const problemList = (problems) => Object.entries(PROBLEM_NAMES)
   .filter(([key]) => problems[key] > 0)
   .map(([key, [one, many]]) => plural(problems[key], one, many))
+
+// The visit list filter for the people who stopped before a funnel step
+export const stoppedFilter = (funnel, step) => ({
+  kind: 'stopped',
+  funnel: funnel.id,
+  stoppedAt: step,
+  label: `${funnel.title}: stopped before “${funnel.steps[step].name.toLowerCase()}”`,
+})

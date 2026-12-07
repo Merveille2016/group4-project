@@ -5,6 +5,11 @@
   gap: 12px;
 }
 
+.funnel-period {
+  color: var(--muted);
+  font-size: 14px;
+}
+
 .insights-bar {
   display: flex;
   flex-wrap: wrap;

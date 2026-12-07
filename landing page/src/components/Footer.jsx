@@ -23,6 +23,7 @@ function Footer() {
           <Link to="/#universities">Universities</Link>
           <Link to="/#programmes">Programmes</Link>
           <Link to="/#about">About UniGuide</Link>
+          <Link to="/privacy">Privacy</Link>
         </div>
         <div className="footer-column">
           <h3>Regions</h3>
