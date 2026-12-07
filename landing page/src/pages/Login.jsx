@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { AuthError } from '../api'
+import { AuthError, resendVerificationRequest } from '../api'
 import { GraduationCap, ShieldIcon } from '../components/Icons'
 import './Login.css'
 import PasswordInput from '../components/PasswordInput'
@@ -17,13 +17,17 @@ function Login() {
   const [step, setStep] = useState('password')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  // Set when the password was right but the email isn't verified yet
+  const [unverified, setUnverified] = useState(false)
+  const [resent, setResent] = useState('')
   // Browsers do not autofill read only fields, so they unlock when clicked
   const [locked, setLocked] = useState(true)
 
   // Send people back to the page they came from
   const from = location.state?.from || '/'
   const notices = {
-    registered: 'Your account has been created. Please log in.',
+    registered: 'Your account has been created. We sent a link to your email, open it to verify your account before logging in.',
+    verified: 'Your email is verified. You can now log in.',
     expired: 'Your session has ended. Please log in again.',
     reset: 'Your password has been reset. Please log in with your new password.',
   }
@@ -51,6 +55,8 @@ function Login() {
   async function handlePassword(event) {
     event.preventDefault()
     setError('')
+    setUnverified(false)
+    setResent('')
     setLoading(true)
     try {
       const result = await login(email, password)
@@ -62,7 +68,18 @@ function Login() {
       navigate(from, { replace: true })
     } catch (err) {
       setError(err.message)
+      setUnverified(Boolean(err.data?.emailNotVerified))
       setLoading(false)
+    }
+  }
+
+  async function resendVerification() {
+    setResent('')
+    try {
+      const data = await resendVerificationRequest(email.trim())
+      setResent(data.message)
+    } catch (err) {
+      setError(err.message)
     }
   }
 
@@ -145,6 +162,10 @@ function Login() {
 
         {error && <p className="form-error" role="alert">{error}</p>}
         {notice && <p className="form-notice" role="status">{notice}</p>}
+        {resent && <p className="form-notice" role="status">{resent}</p>}
+        {unverified && !resent && (
+          <button type="button" className="link-button" onClick={resendVerification}>Resend verification email</button>
+        )}
 
         <form className="auth-form" onSubmit={handlePassword}>
           <div className="field">

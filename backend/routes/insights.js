@@ -59,7 +59,9 @@ function createInsightsRouter() {
     if (!days) return res.status(400).json({ message: `days must be a whole number from 1 to ${MAX_DAYS}` });
     const filter = req.query.filter === 'all' ? 'all' : 'trouble';
     const funnel = typeof req.query.funnel === 'string' ? req.query.funnel : undefined;
-    const result = await journeys.visits(insights.rangeFor(days), { filter, funnel, stoppedAt: Number(req.query.stoppedAt) });
+    const result = await journeys.visits(insights.rangeFor(days), {
+      filter, funnel, stoppedAt: Number(req.query.stoppedAt), reached: Number(req.query.reached),
+    });
     if (!result) return res.status(400).json({ message: 'Unknown funnel step' });
     return res.json({ days, filter, ...result });
   });

@@ -50,10 +50,20 @@ export const problemList = (problems) => Object.entries(PROBLEM_NAMES)
   .filter(([key]) => problems[key] > 0)
   .map(([key, [one, many]]) => plural(problems[key], one, many))
 
-// The visit list filter for the people who stopped before a funnel step
+// Visit list filters for a funnel. stoppedFilter takes how many steps they
+// finished, so the number of steps means they finished it all.
 export const stoppedFilter = (funnel, step) => ({
   kind: 'stopped',
   funnel: funnel.id,
   stoppedAt: step,
-  label: `${funnel.title}: stopped before “${funnel.steps[step].name.toLowerCase()}”`,
+  label: step === funnel.steps.length
+    ? `${funnel.title}: finished`
+    : `${funnel.title}: stopped before “${funnel.steps[step].name.toLowerCase()}”`,
+})
+
+export const reachedFilter = (funnel, step) => ({
+  kind: 'reached',
+  funnel: funnel.id,
+  reached: step + 1,
+  label: `${funnel.title}: got as far as “${funnel.steps[step].name.toLowerCase()}”`,
 })

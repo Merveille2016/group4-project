@@ -109,27 +109,6 @@
   color: var(--muted);
 }
 
-.funnel-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin-bottom: 16px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.funnel-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.funnel-legend i {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-}
-
 .funnel-steps {
   display: grid;
   gap: 16px;
@@ -157,25 +136,120 @@
 
 .funnel-track {
   display: flex;
+  gap: 2px;
   height: 22px;
-  overflow: hidden;
   background: var(--light);
   border-radius: 6px;
 }
 
-.made-it {
-  background: var(--green);
+.funnel-track button {
+  min-width: 4px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
 }
 
-.stopped {
-  background: var(--red);
-  opacity: 0.75;
+.funnel-track button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.funnel-track button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+
+.funnel-track button:only-child {
+  border-radius: 6px;
+}
+
+.funnel-track button:hover,
+.funnel-track button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.funnel-body {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 32px;
+  align-items: start;
+}
+
+.donut svg {
+  display: block;
+  width: 180px;
+  height: 180px;
+  margin: 0 auto 12px;
+}
+
+.donut circle {
+  cursor: pointer;
+  transition: stroke-width 0.15s;
+}
+
+/* The numbers in the middle never get in the way of clicking a slice */
+.donut text {
+  pointer-events: none;
+}
+
+.donut-number {
+  fill: var(--navy);
+  font: 700 26px Poppins, sans-serif;
+}
+
+.donut-caption {
+  fill: var(--muted);
+  font: 12px Inter, sans-serif;
+}
+
+.donut-legend {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.donut-legend button {
+  display: grid;
+  grid-template-columns: 12px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 6px 8px;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  text-align: left;
+}
+
+.donut-legend button:hover:not(:disabled),
+.donut-legend button.active {
+  background: var(--light);
+}
+
+.donut-legend button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.donut-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.donut-legend span:last-child {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .funnel-lost {
   margin: 4px 0 0;
   padding: 0;
-  color: #b42318;
+  color: var(--blue);
   background: none;
   border: 0;
   cursor: pointer;
@@ -444,6 +518,11 @@
   .column-pair {
     grid-template-columns: 1fr;
     gap: 0;
+  }
+
+  .funnel-body {
+    grid-template-columns: 1fr;
+    gap: 20px;
   }
 
   /* The school table hides its third column on phones; this one needs it */

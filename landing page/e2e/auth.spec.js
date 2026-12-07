@@ -18,6 +18,17 @@ async function signUp(page, email, password = PASSWORD) {
   await page.getByLabel('Confirm password').fill(password)
   await page.getByRole('button', { name: 'Create account' }).click()
   await expect(page.getByText('Your account has been created')).toBeVisible()
+
+  // The email goes out after the response, so wait for the link to arrive
+  let link = null
+  await expect.poll(async () => {
+    link = (await (await page.request.get(`${API}/e2e/verify-link?email=${encodeURIComponent(email)}`)).json()).link
+    return link
+  }).not.toBeNull()
+  const verifyUrl = new URL(link)
+  await page.goto(verifyUrl.pathname + verifyUrl.search)
+  await expect(page).toHaveURL(/\/login$/)
+  await expect(page.getByText('Your email is verified')).toBeVisible()
 }
 
 // The login fields are read only until clicked, to stop browser autofill

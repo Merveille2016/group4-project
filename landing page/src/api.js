@@ -38,7 +38,8 @@ async function request(path, { method = 'GET', body, fallbackError, refresh = tr
   // Form submits (login, sign up, resets) show where people get stuck
   if (method !== 'GET') track('api_call', { endpoint: path, method, status: res.status, message: res.ok ? undefined : data.message })
   if (res.status === 401) throw new AuthError(data.message || 'Your session has expired.')
-  if (!res.ok) throw new Error(data.message || fallbackError)
+  // The body goes with the error so pages can read flags like emailNotVerified
+  if (!res.ok) throw Object.assign(new Error(data.message || fallbackError), { data })
   return data
 }
 
@@ -63,9 +64,10 @@ export function insightReportRequest(report, days) {
   return request(`/api/admin/insights/${report}?days=${days}`, { fallbackError: 'Could not load the report.' })
 }
 
-// filter is "trouble" or "all"; a funnel id and step instead list who stopped there
-export function visitsRequest({ days, filter, funnel, stoppedAt }) {
-  const query = new URLSearchParams({ days, ...(funnel ? { funnel, stoppedAt } : { filter }) })
+// filter is "trouble" or "all"; a funnel id with stoppedAt or reached lists those people instead
+export function visitsRequest({ days, filter, funnel, stoppedAt, reached }) {
+  const step = stoppedAt ? { stoppedAt } : { reached }
+  const query = new URLSearchParams({ days, ...(funnel ? { funnel, ...step } : { filter }) })
   return request(`/api/admin/insights/visits?${query}`, { fallbackError: 'Could not load the visits.' })
 }
 
@@ -97,6 +99,14 @@ export function forgotPasswordRequest(email) {
 
 export function resetPasswordRequest(token, password) {
   return request('/api/auth/reset-password', { method: 'POST', body: { token, password }, fallbackError: 'Could not reset the password.', refresh: false })
+}
+
+export function verifyEmailRequest(token) {
+  return request('/api/auth/verify-email', { method: 'POST', body: { token }, fallbackError: 'Could not verify the email.', refresh: false })
+}
+
+export function resendVerificationRequest(email) {
+  return request('/api/auth/resend-verification', { method: 'POST', body: { email }, fallbackError: 'Could not send the email.', refresh: false })
 }
 
 export function twoFactorStatusRequest() {

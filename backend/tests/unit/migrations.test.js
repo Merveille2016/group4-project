@@ -24,16 +24,18 @@ describe('migration runner', () => {
       '001-admin-security-fields',
       '002-auth-token-collections',
       '003-two-factor',
+      '004-email-verification',
       '005-tracking-events',
       '006-daily-stats',
     ]);
   });
 
   test('applies pending migrations once and records them', async () => {
-    expect(await pendingMigrations(db)).toHaveLength(5);
+    expect(await pendingMigrations(db)).toHaveLength(6);
 
     expect(await migrateUp(db)).toEqual([
-      '001-admin-security-fields', '002-auth-token-collections', '003-two-factor', '005-tracking-events', '006-daily-stats',
+      '001-admin-security-fields', '002-auth-token-collections', '003-two-factor', '004-email-verification',
+      '005-tracking-events', '006-daily-stats',
     ]);
     expect(await pendingMigrations(db)).toEqual([]);
     expect(await migrateUp(db)).toEqual([]);
@@ -47,6 +49,7 @@ describe('migration runner', () => {
     expect(await migrateDown(db)).toBe('006-daily-stats');
     expect(await pendingMigrations(db)).toEqual(['006-daily-stats']);
     expect(await migrateDown(db)).toBe('005-tracking-events');
+    expect(await migrateDown(db)).toBe('004-email-verification');
     expect(await migrateDown(db)).toBe('003-two-factor');
     expect(await migrateDown(db)).toBe('002-auth-token-collections');
     expect(await migrateDown(db)).toBe('001-admin-security-fields');
@@ -128,6 +131,7 @@ describe('002-auth-token-collections', () => {
     await migrateDown(db);
     await migrateDown(db);
     await migrateDown(db);
+    await migrateDown(db);
     const names = (await db.listCollections().toArray()).map((c) => c.name);
     expect(names).not.toContain('refreshtokens');
     expect(names).not.toContain('passwordresettokens');
@@ -160,11 +164,43 @@ describe('003-two-factor', () => {
     await migrateDown(db);
     await migrateDown(db);
     await migrateDown(db);
+    await migrateDown(db);
 
     const admin = await db.collection('admins').findOne({ email: 'old@uniguide.cm' });
     expect(admin).not.toHaveProperty('twoFactorEnabled');
     const names = (await db.listCollections().toArray()).map((c) => c.name);
     expect(names).not.toContain('preauthtokens');
+  });
+});
+
+describe('004-email-verification', () => {
+  test('marks existing accounts as verified and creates the token collection', async () => {
+    await db.collection('admins').insertMany([
+      { email: 'old@uniguide.cm', password: 'x' },
+      { email: 'new@uniguide.cm', password: 'x', emailVerified: false },
+    ]);
+    await migrateUp(db);
+
+    expect(await db.collection('admins').findOne({ email: 'old@uniguide.cm' })).toMatchObject({ emailVerified: true });
+    expect(await db.collection('admins').findOne({ email: 'new@uniguide.cm' })).toMatchObject({ emailVerified: false });
+
+    const keys = (await db.collection('emailverificationtokens').indexes()).map((i) => ({ key: i.key, ttl: i.expireAfterSeconds }));
+    expect(keys).toEqual(expect.arrayContaining([
+      { key: { tokenHash: 1 }, ttl: undefined },
+      { key: { expiresAt: 1 }, ttl: 0 },
+    ]));
+  });
+
+  test('down removes the flag and the token collection', async () => {
+    await db.collection('admins').insertOne({ email: 'old@uniguide.cm', password: 'x' });
+    await migrateUp(db);
+    await migrateDown(db);
+    await migrateDown(db);
+    await migrateDown(db);
+
+    expect(await db.collection('admins').findOne({ email: 'old@uniguide.cm' })).not.toHaveProperty('emailVerified');
+    const names = (await db.listCollections().toArray()).map((c) => c.name);
+    expect(names).not.toContain('emailverificationtokens');
   });
 });
 

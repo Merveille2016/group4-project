@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AuthError, insightReportRequest } from '../api'
-import { stoppedFilter } from '../utils/insights'
 import FunnelChart from './FunnelChart'
 
 // The last 7 days of the funnel chart, for the dashboard
@@ -30,7 +29,7 @@ function FunnelPanel() {
     <FunnelChart
       funnels={state.funnels}
       action={<span className="funnel-period">Last 7 days · <Link to="/dashboard/insights">See all charts →</Link></span>}
-      onShowStopped={(funnel, step) => navigate('/dashboard/insights', { state: { stopped: stoppedFilter(funnel, step) } })}
+      onShow={(filter) => navigate('/dashboard/insights', { state: { filter } })}
     />
   )
 }

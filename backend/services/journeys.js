@@ -35,24 +35,33 @@ async function peopleFor(visits) {
   });
 }
 
-// Which visits or visitors stopped before a funnel step, as an event filter
-async function stoppedFilter(range, funnelId, stoppedAt) {
+const isStep = (n, funnel) => Number.isInteger(n) && n >= 1 && n <= funnel.steps.length;
+
+// The visits or visitors in a funnel, as an event filter. stoppedAt is how
+// many steps they finished before stopping (all of them means they finished);
+// reached keeps everyone who got at least that far.
+async function funnelFilter(range, funnelId, { stoppedAt, reached }) {
   const index = insights.FUNNELS.findIndex((f) => f.id === funnelId);
   const funnel = insights.FUNNELS[index];
-  if (!funnel || !Number.isInteger(stoppedAt) || stoppedAt < 1 || stoppedAt >= funnel.steps.length) return null;
+  if (!funnel) return null;
+  let keep;
+  if (isStep(stoppedAt, funnel)) keep = (times) => times.length === stoppedAt;
+  else if (isStep(reached, funnel)) keep = (times) => times.length >= reached;
+  else return null;
   const progress = (await insights.followFunnels(range))[index];
-  const keys = [...progress].filter(([, times]) => times.length === stoppedAt).map(([key]) => key);
+  const keys = [...progress].filter(([, times]) => keep(times)).map(([key]) => key);
   return { [funnel.by]: { $in: keys } };
 }
 
 // Recent visits, newest first. "trouble" keeps the ones where something
-// went wrong, including searches that found nothing; a funnel and step keep the people who stopped there.
-async function visits(range, { filter = 'trouble', funnel, stoppedAt } = {}) {
+// went wrong, including searches that found nothing; a funnel and step keep
+// the people who stopped there, finished, or got that far.
+async function visits(range, { filter = 'trouble', funnel, stoppedAt, reached } = {}) {
   const match = insights.inRange(range);
   if (funnel) {
-    const stopped = await stoppedFilter(range, funnel, stoppedAt);
-    if (!stopped) return null;
-    Object.assign(match, stopped);
+    const people = await funnelFilter(range, funnel, { stoppedAt, reached });
+    if (!people) return null;
+    Object.assign(match, people);
   }
 
   const rows = await TrackingEvent.aggregate([

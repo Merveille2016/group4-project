@@ -3,6 +3,7 @@ const Admin = require('../models/Admin');
 const PasswordResetToken = require('../models/PasswordResetToken');
 const RefreshToken = require('../models/RefreshToken');
 const PreAuthToken = require('../models/PreAuthToken');
+const EmailVerificationToken = require('../models/EmailVerificationToken');
 const config = require('../config');
 const { protect } = require('../middleware/authMiddleware');
 const { createRateLimiters } = require('../middleware/rateLimiters');
@@ -12,14 +13,17 @@ const { lockRemainingMs, recordFailedLogin, sendLocked } = require('../services/
 const { RefreshError, rotateRefreshToken, revokeByToken, revokeAllForAdmin } = require('../services/refreshTokens');
 const { createResetToken, consumeResetToken, buildResetLink } = require('../services/passwordReset');
 const { startPreAuth } = require('../services/preAuth');
+const { consumeVerificationToken, sendVerification } = require('../services/emailVerification');
 const {
   toAccount, requestMeta, startSession, endSession, setRefreshCookie, clearAuthCookies, completeLogin,
 } = require('../services/session');
 
 const INVALID_LOGIN = 'Invalid email or password';
 const BAD_RESET_LINK = 'This reset link is invalid or has expired. Please request a new one.';
+const BAD_VERIFY_LINK = 'This verification link is invalid or has expired. Please request a new one.';
+const RESEND_SENT = 'If that account still needs verifying, a new link has been sent.';
 
-function createAuthRouter({ mailer, rateLimits = config.rateLimits }) {
+function createAuthRouter({ mailer, rateLimits = config.rateLimits, emailDomainExists = async () => true }) {
   const router = express.Router();
   const limit = createRateLimiters(rateLimits);
 
@@ -35,6 +39,10 @@ function createAuthRouter({ mailer, rateLimits = config.rateLimits }) {
     const passwordError = validatePassword(password);
     if (passwordError) return res.status(400).json({ message: passwordError });
 
+    if (!(await emailDomainExists(normalizedEmail))) {
+      return res.status(400).json({ message: 'That email domain does not exist or cannot receive email. Please check for typos.' });
+    }
+
     if (await Admin.exists({ email: normalizedEmail })) {
       return res.status(409).json({ message: 'An account with this email already exists' });
     }
@@ -45,7 +53,12 @@ function createAuthRouter({ mailer, rateLimits = config.rateLimits }) {
         email: normalizedEmail,
         password: await hashPassword(password),
       });
-      return res.status(201).json({ message: 'Account created. Please log in.', admin: toAccount(admin) });
+      // Not awaited so a slow mail server doesn't hold up the sign up
+      sendVerification(mailer, admin);
+      return res.status(201).json({
+        message: 'Account created. We sent a link to your email, open it to verify your account.',
+        admin: toAccount(admin),
+      });
     } catch (err) {
       // Two sign ups with the same email at once
       if (err.code === 11000) return res.status(409).json({ message: 'An account with this email already exists' });
@@ -76,6 +89,14 @@ function createAuthRouter({ mailer, rateLimits = config.rateLimits }) {
       return res.status(400).json({ message: INVALID_LOGIN });
     }
 
+    // The password was right, so saying the email isn't verified gives nothing away
+    if (!admin.emailVerified) {
+      return res.status(403).json({
+        message: 'Please verify your email first. Check your inbox for the link we sent.',
+        emailNotVerified: true,
+      });
+    }
+
     // Upgrade old hashes now that we have the plain password
     const extra = needsRehash ? { password: await hashPassword(password) } : {};
 
@@ -88,6 +109,23 @@ function createAuthRouter({ mailer, rateLimits = config.rateLimits }) {
 
     const updated = await completeLogin(req, res, admin._id, extra);
     return res.json({ message: 'Login successful', admin: toAccount(updated) });
+  });
+
+  router.post('/verify-email', limit.verifyEmail, async (req, res) => {
+    const admin = await consumeVerificationToken(req.body?.token);
+    if (!admin) return res.status(400).json({ message: BAD_VERIFY_LINK });
+    return res.json({ message: 'Your email is verified. You can now log in.' });
+  });
+
+  router.post('/resend-verification', limit.resendVerificationByIp, limit.resendVerificationByEmail, async (req, res) => {
+    const email = normalizeEmail(req.body?.email);
+    if (!email) return res.status(400).json({ message: 'A valid email is required' });
+
+    const admin = await Admin.findOne({ email });
+    if (admin && !admin.emailVerified) sendVerification(mailer, admin);
+
+    // Same answer either way, so this can't be used to find accounts
+    return res.json({ message: RESEND_SENT });
   });
 
   router.post('/refresh', limit.refresh, async (req, res) => {
@@ -163,6 +201,8 @@ function createAuthRouter({ mailer, rateLimits = config.rateLimits }) {
           passwordChangedAt: new Date(),
           failedLoginAttempts: 0,
           lockoutUntil: null,
+          // Opening the emailed link proves they own the address
+          emailVerified: true,
         },
         $inc: { tokenVersion: 1 },
       },
@@ -192,6 +232,7 @@ function createAuthRouter({ mailer, rateLimits = config.rateLimits }) {
       RefreshToken.deleteMany({ admin: admin._id }),
       PasswordResetToken.deleteMany({ admin: admin._id }),
       PreAuthToken.deleteMany({ admin: admin._id }),
+      EmailVerificationToken.deleteMany({ admin: admin._id }),
     ]);
     await endSession(req);
     clearAuthCookies(res);

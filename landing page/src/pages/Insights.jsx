@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AuthError, insightReportRequest, visitsRequest } from '../api'
-import { PERIODS, clockTime, duration, pageName, personName, plural, problemList, stoppedFilter } from '../utils/insights'
+import { PERIODS, clockTime, duration, pageName, personName, plural, problemList } from '../utils/insights'
 import FunnelChart from '../components/FunnelChart'
 import universities, { findUniversity } from '../data/universities'
 import './Dashboard.css'
@@ -306,7 +306,9 @@ function VisitList({ days, filter, onFilter, listRef }) {
 
   useEffect(() => {
     let cancelled = false
-    const query = filter.funnel ? { days, funnel: filter.funnel, stoppedAt: filter.stoppedAt } : { days, filter: filter.kind }
+    const query = filter.funnel
+      ? { days, funnel: filter.funnel, stoppedAt: filter.stoppedAt, reached: filter.reached }
+      : { days, filter: filter.kind }
     visitsRequest(query)
       .then((data) => { if (!cancelled) setResult({ key, data, error: '' }) })
       .catch((err) => {
@@ -384,20 +386,20 @@ function Insights() {
     return () => { cancelled = true }
   }, [days, logout])
 
-  // The dashboard's chart sends "who stopped here" along when it links to this page
+  // The dashboard's chart sends the part that was clicked along when it links here
   const { state: linked } = useLocation()
-  const [visitFilter, setVisitFilter] = useState(linked?.stopped || { kind: 'trouble' })
+  const [visitFilter, setVisitFilter] = useState(linked?.filter || { kind: 'trouble' })
   const visitsRef = useRef(null)
   const scrolledToLinked = useRef(false)
 
   useEffect(() => {
-    if (!linked?.stopped || state.loading || scrolledToLinked.current) return
+    if (!linked?.filter || state.loading || scrolledToLinked.current) return
     scrolledToLinked.current = true
     visitsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [linked, state.loading])
 
-  function showStopped(funnel, step) {
-    setVisitFilter(stoppedFilter(funnel, step))
+  function showVisits(filter) {
+    setVisitFilter(filter)
     visitsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
@@ -429,7 +431,7 @@ function Insights() {
         {!state.funnels && state.loading && <p className="insights-loading" aria-busy="true">Loading the reports...</p>}
 
         {state.timing && <SignupTiming report={state.timing} />}
-        {state.funnels && <FunnelChart funnels={state.funnels} onShowStopped={showStopped} />}
+        {state.funnels && <FunnelChart funnels={state.funnels} onShow={showVisits} />}
         {state.forms && <FormFields forms={state.forms} />}
         {state.schools && <SchoolVisitors report={state.schools} />}
         {state.busiest && <BusiestPeriods report={state.busiest} />}

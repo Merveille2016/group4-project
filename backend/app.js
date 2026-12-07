@@ -9,9 +9,12 @@ const { createTwoFactorRouter } = require('./routes/twoFactor');
 const { createTrackingRouter } = require('./routes/tracking');
 const { createInsightsRouter } = require('./routes/insights');
 const { createMailer } = require('./services/mailer');
+const { createEmailDomainCheck } = require('./services/emailDomain');
 
 // Builds the app without connecting to MongoDB, so tests can make a fresh one
-function createApp({ sessionStore, mailer = createMailer(), rateLimits = {} } = {}) {
+function createApp({
+  sessionStore, mailer = createMailer(), rateLimits = {}, emailDomainExists = createEmailDomainCheck(),
+} = {}) {
   const app = express();
 
   if (config.trustProxy) app.set('trust proxy', config.trustProxy);
@@ -46,7 +49,7 @@ function createApp({ sessionStore, mailer = createMailer(), rateLimits = {} } = 
 
   const limits = { ...config.rateLimits, ...rateLimits };
   app.use('/api/auth/2fa', createTwoFactorRouter({ rateLimits: limits }));
-  app.use('/api/auth', createAuthRouter({ mailer, rateLimits: limits }));
+  app.use('/api/auth', createAuthRouter({ mailer, rateLimits: limits, emailDomainExists }));
   app.use('/api/track', createTrackingRouter({ rateLimits: limits }));
   app.use('/api/admin/insights', createInsightsRouter());
 

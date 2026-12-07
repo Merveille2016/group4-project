@@ -23,6 +23,7 @@ async function seed() {
   await TrackingEvent.insertMany([
     event('session-anon1', 'visitor-v1', 50, 'page_view', '/signup', { durationMs: 30000 }),
     event('session-anon1', 'visitor-v1', 49, 'api_call', '/signup', call('/api/auth/register', 409, 'Email already in use')),
+    event('session-login', 'visitor-v1', 41, 'page_view', '/login', { durationMs: 20000 }),
     event('session-login', 'visitor-v1', 40, 'api_call', '/login', { ...call('/api/auth/login', 200), admin: jane }),
     event('session-login', 'visitor-v1', 39, 'page_view', '/', { durationMs: 5000, admin: jane }),
     event('session-other', 'visitor-v2', 30, 'page_view', '/', { durationMs: 8000 }),
@@ -64,7 +65,17 @@ test('lists the people who stopped before a funnel step', async () => {
   const result = await journeys.visits(range, { funnel: 'signup', stoppedAt: 2 });
   expect(result.visits.map((v) => v.sessionId).sort()).toEqual(['session-anon1', 'session-login']);
   expect((await journeys.visits(range, { funnel: 'signup', stoppedAt: 3 })).total).toBe(0);
-  expect(await journeys.visits(range, { funnel: 'signup', stoppedAt: 5 })).toBeNull();
+  expect(await journeys.visits(range, { funnel: 'signup', stoppedAt: 6 })).toBeNull();
+  expect(await journeys.visits(range, { funnel: 'signup' })).toBeNull();
+});
+
+test('lists the people who finished a funnel or got at least as far as a step', async () => {
+  await seed();
+  // Jane's login visit finished all three login steps
+  expect((await journeys.visits(range, { funnel: 'login', stoppedAt: 3 })).visits.map((v) => v.sessionId)).toEqual(['session-login']);
+  expect((await journeys.visits(range, { funnel: 'signup', reached: 2 })).total).toBe(2);
+  expect((await journeys.visits(range, { funnel: 'signup', reached: 3 })).total).toBe(0);
+  expect(await journeys.visits(range, { funnel: 'signup', reached: 0 })).toBeNull();
   expect(await journeys.visits(range, { funnel: 'nope', stoppedAt: 1 })).toBeNull();
 });
 
