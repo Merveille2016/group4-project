@@ -1,8 +1,12 @@
+import { getConsent, onConsentChange } from './consent'
+
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
 const FLUSH_EVERY = 10 * 1000
 const MAX_QUEUE = 20
 const MAX_BATCH = 50
+// Kept in memory while the visitor hasn't answered the consent banner yet
+const MAX_WAITING = 300
 // A visit ends after this long without anything happening
 const SESSION_GAP = 30 * 60 * 1000
 const MIN_SECTION_MS = 500
@@ -72,7 +76,10 @@ function getSessionId() {
 }
 
 function push(event) {
+  const consent = getConsent()
+  if (consent === 'denied') return
   queue.push({ ts: Date.now(), path: currentPath || window.location.pathname, ...event })
+  if (consent === null && queue.length > MAX_WAITING) queue.shift()
   if (queue.length >= MAX_QUEUE) flush()
 }
 
@@ -80,8 +87,9 @@ export function track(type, data = {}) {
   push({ type, data })
 }
 
+// Nothing is sent, and no id is stored, until the visitor says yes
 export function flush() {
-  if (queue.length === 0) return
+  if (queue.length === 0 || getConsent() !== 'granted') return
   const sessionId = getSessionId()
   while (queue.length > 0) {
     const body = JSON.stringify({ visitorId: getVisitorId(), sessionId, events: queue.splice(0, MAX_BATCH) })
@@ -288,9 +296,32 @@ function onVisibility() {
   }
 }
 
+// Taking consent back stops tracking and deletes what this browser sent
+function forget() {
+  queue = []
+  const id = visitorId || storageGet(localStorage, 'visitorId')
+  if (id) {
+    fetch(`${API_URL}/api/track/forget`, { method: 'POST', body: JSON.stringify({ visitorId: id }), keepalive: true }).catch(() => {})
+  }
+  try {
+    localStorage.removeItem('visitorId')
+    sessionStorage.removeItem('trackSession')
+  } catch {
+    // storage blocked, there was nothing stored
+  }
+  visitorId = null
+  session = null
+}
+
+function onConsent(value) {
+  if (value === 'granted') flush()
+  else forget()
+}
+
 export function installTracking() {
   if (installed) return
   installed = true
+  onConsentChange(onConsent)
   document.addEventListener('visibilitychange', onVisibility)
   document.addEventListener('click', onClick, true)
   document.addEventListener('focusin', onFocusIn)

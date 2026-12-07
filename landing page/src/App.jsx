@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom'
 import AuthProvider from './auth/AuthProvider'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
+import ConsentBanner from './components/ConsentBanner'
 import Home from './pages/Home'
 import University from './pages/University'
 import Login from './pages/Login'
@@ -35,6 +36,7 @@ function App() {
           <Route path="*" element={<University />} />
         </Routes>
         <Footer />
+        <ConsentBanner />
       </div>
     </AuthProvider>
   )

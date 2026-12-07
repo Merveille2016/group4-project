@@ -70,3 +70,22 @@ describe('POST /api/track', () => {
     await sendBeacon(request(app), batch([pageView])).expect(429);
   });
 });
+
+describe('POST /api/track/forget', () => {
+  test('deletes everything from that browser and nothing else', async () => {
+    const { agent } = buildApp();
+    await sendBeacon(agent, batch([pageView])).expect(204);
+    await sendBeacon(agent, { ...batch([pageView]), visitorId: 'visitor-0002' }).expect(204);
+
+    await agent.post('/api/track/forget').set('Content-Type', 'text/plain').send(JSON.stringify({ visitorId: 'visitor-0001' })).expect(204);
+    const left = await TrackingEvent.find().lean();
+    expect(left.map((e) => e.visitorId)).toEqual(['visitor-0002']);
+  });
+
+  test('rejects a missing or odd id', async () => {
+    const { agent } = buildApp();
+    await agent.post('/api/track/forget').set('Content-Type', 'text/plain').send('{}').expect(400);
+    await agent.post('/api/track/forget').set('Content-Type', 'text/plain').send(JSON.stringify({ visitorId: { $ne: null } })).expect(400);
+    await agent.post('/api/track/forget').set('Content-Type', 'text/plain').send('not json').expect(400);
+  });
+});

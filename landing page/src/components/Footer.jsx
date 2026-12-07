@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { GraduationCap } from './Icons'
+import { openConsentSettings } from '../tracking/consent'
 
 function Footer() {
   return (
@@ -38,7 +39,10 @@ function Footer() {
       </div>
       <div className="footer-bottom">
         <span>© 2026 UniGuide Cameroon. All rights reserved.</span>
-        <span><a href="#">Privacy Policy</a> <a href="#">Terms of Use</a></span>
+        <span>
+          <a href="#">Privacy Policy</a> <a href="#">Terms of Use</a>
+          <button type="button" className="footer-link-button" onClick={openConsentSettings}>Tracking choices</button>
+        </span>
       </div>
     </footer>
   )
