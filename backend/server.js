@@ -1,5 +1,5 @@
 require('dotenv').config();
-
+const { createMailer } = require('./services/mailer');
 const mongoose = require('mongoose');
 const { MongoStore } = require('connect-mongo');
 const config = require('./config');
@@ -18,8 +18,13 @@ async function main() {
     console.warn('   Run `npm run migrate` to apply them.');
   }
 
+  const mailer = createMailer();
+  await mailer.verify();
+
   const app = createApp({
-    sessionStore: MongoStore.create({ mongoUrl: process.env.MONGO_URI, collectionName: 'sessions' }),
+    mailer,
+    // Reuse Mongoose's connection: a second one can fail on its own and crash the server
+    sessionStore: MongoStore.create({ client: mongoose.connection.getClient(), collectionName: 'sessions' }),
   });
 
   console.log(`✅ CORS CONFIGURED: Only allowing ${config.clientUrls.join(', ')}`);

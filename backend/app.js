@@ -6,6 +6,7 @@ const config = require('./config');
 const { protect, requireAdmin } = require('./middleware/authMiddleware');
 const { createAuthRouter } = require('./routes/auth');
 const { createTwoFactorRouter } = require('./routes/twoFactor');
+const { createUniversitiesRouter } = require('./routes/universities');
 const { createTrackingRouter } = require('./routes/tracking');
 const { createInsightsRouter } = require('./routes/insights');
 const { createUsersRouter } = require('./routes/users');
@@ -50,6 +51,7 @@ function createApp({
 
   const limits = { ...config.rateLimits, ...rateLimits };
   app.use('/api/auth/2fa', createTwoFactorRouter({ rateLimits: limits }));
+  app.use('/api/universities', createUniversitiesRouter());
   app.use('/api/auth', createAuthRouter({ mailer, rateLimits: limits, emailDomainExists }));
   app.use('/api/track', createTrackingRouter({ rateLimits: limits }));
   app.use('/api/admin/insights', createInsightsRouter());

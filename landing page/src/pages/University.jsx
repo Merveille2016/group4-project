@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import universities, { findUniversity } from '../data/universities'
+import { useUniversities } from '../universities/UniversitiesContext'
 import programmes, { offersField } from '../data/programmes'
 import UniversityCard, { UniversityLogo } from '../components/UniversityCard'
 import { BuildingIcon, GlobeIcon, PhoneIcon, PinIcon } from '../components/Icons'
@@ -8,6 +8,7 @@ import './University.css'
 
 function University() {
   const { slug } = useParams()
+  const { universities, findUniversity, loading } = useUniversities()
   const university = findUniversity(slug)
 
   useEffect(() => {
@@ -16,6 +17,11 @@ function University() {
     document.title = university ? `${university.short} | UniGuide Cameroon` : 'School not found | UniGuide Cameroon'
     return () => { document.title = previousTitle }
   }, [university])
+
+  // A school added from the dashboard isn't in the bundled list, so wait for the backend
+  if (!university && loading) {
+    return <main className="not-found"><p>Loading school...</p></main>
+  }
 
   if (!university) {
     return (

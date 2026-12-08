@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthContext'
 import { AuthError, insightReportRequest, visitsRequest } from '../api'
 import { PERIODS, clockTime, duration, initials, pageName, personName, plural, problemList } from '../utils/insights'
 import FunnelChart from '../components/FunnelChart'
-import universities, { findUniversity } from '../data/universities'
+import { useUniversities } from '../universities/UniversitiesContext'
 import './Dashboard.css'
 import './Insights.css'
 
@@ -127,6 +127,8 @@ function FormFields({ forms }) {
 
 function SchoolVisitors({ report: pageReport, onShow }) {
   const { logout } = useAuth()
+  // The live school list, so schools added or suspended on the dashboard show up here too
+  const { universities, findUniversity } = useUniversities()
   const [yearly, setYearly] = useState(false)
   const [year, setYear] = useState({ report: null, error: '' })
 

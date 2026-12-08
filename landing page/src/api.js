@@ -168,3 +168,32 @@ export async function registerRequest(name, email, password) {
     throw err
   }
 }
+
+export function universitiesRequest() {
+  return request('/api/universities', { fallbackError: 'Could not load the schools.', refresh: false })
+}
+
+// Dashboard only: includes suspended schools, so it needs a login
+export function allUniversitiesRequest() {
+  return request('/api/universities?includeSuspended=true', { fallbackError: 'Could not load the schools.' })
+}
+
+export function createUniversityRequest(university) {
+  return request('/api/universities', { method: 'POST', body: university, fallbackError: 'Could not add the school.' })
+}
+
+export function updateUniversityRequest(slug, university) {
+  return request(`/api/universities/${encodeURIComponent(slug)}`, { method: 'PUT', body: university, fallbackError: 'Could not save the school.' })
+}
+
+export function deleteUniversityRequest(slug) {
+  return request(`/api/universities/${encodeURIComponent(slug)}`, { method: 'DELETE', fallbackError: 'Could not remove the school.' })
+}
+
+export function suspendUniversityRequest(slug, reason) {
+  return request(`/api/universities/${encodeURIComponent(slug)}/suspend`, { method: 'POST', body: { reason }, fallbackError: 'Could not suspend the school.' })
+}
+
+export function reactivateUniversityRequest(slug) {
+  return request(`/api/universities/${encodeURIComponent(slug)}/reactivate`, { method: 'POST', fallbackError: 'Could not reactivate the school.' })
+}

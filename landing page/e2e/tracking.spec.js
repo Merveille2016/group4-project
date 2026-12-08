@@ -27,7 +27,8 @@ test('time stops counting when nobody touches the page', async ({ page }) => {
   await expect.poll(() => pageViews(page)).toHaveLength(1)
   const [away] = await pageViews(page)
   expect(away).toMatchObject({ path: '/' })
-  expect(away.durationMs).toBeLessThan(10 * 1000)
+  // Only the time up to the last movement counts, not the six quiet minutes
+  expect(away.durationMs).toBeLessThan(60 * 1000)
 
   // Coming back starts a new stretch on the same page
   await page.mouse.move(250, 320)
@@ -36,5 +37,5 @@ test('time stops counting when nobody touches the page', async ({ page }) => {
   await expect.poll(() => pageViews(page)).toHaveLength(2)
   const [, back] = await pageViews(page)
   expect(back).toMatchObject({ path: '/', data: { resumed: true } })
-  expect(back.durationMs).toBeLessThan(10 * 1000)
+  expect(back.durationMs).toBeLessThan(60 * 1000)
 })

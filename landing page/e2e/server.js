@@ -9,6 +9,8 @@ const { MongoMemoryServer } = require('mongodb-memory-server')
 
 const mongo = await MongoMemoryServer.create()
 await mongoose.connect(mongo.getUri(), { dbName: 'uniguide_e2e' })
+// Seeds the school list like a real database would have
+await require('./migrations/runner').migrateUp(mongoose.connection.db)
 
 const { createApp } = require('./app')
 

@@ -1,0 +1,94 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { UniversitiesContext } from './UniversitiesContext'
+import bundled from '../data/universities'
+import {
+  allUniversitiesRequest, createUniversityRequest, deleteUniversityRequest, reactivateUniversityRequest,
+  suspendUniversityRequest, universitiesRequest, updateUniversityRequest,
+} from '../api'
+
+// The site shows the bundled list straight away, then swaps in the list from the
+// backend (which the dashboard edits). If the backend can't be reached the bundled
+// list stays, so visitors still see something.
+//
+// The dashboard also loads suspended schools into the same list. Visitors only ever
+// get `universities`, which leaves those out.
+function UniversitiesProvider({ children }) {
+  const [all, setAll] = useState(bundled)
+  const [loading, setLoading] = useState(true)
+  const [offline, setOffline] = useState(false)
+
+  const load = useCallback(() => universitiesRequest()
+    .then((data) => {
+      setAll(data.universities)
+      setOffline(false)
+    })
+    .catch(() => setOffline(true))
+    .finally(() => setLoading(false)), [])
+
+  useEffect(() => { load() }, [load])
+
+  const reload = useCallback(() => {
+    setLoading(true)
+    return load()
+  }, [load])
+
+  // For the dashboard: errors (including an expired login) go back to the caller
+  const loadAll = useCallback(() => allUniversitiesRequest()
+    .then((data) => {
+      setAll(data.universities)
+      setOffline(false)
+    }), [])
+
+  const replace = (slug, university) => setAll((list) => list.map((u) => (u.slug === slug ? university : u)))
+
+  const create = useCallback(async (fields) => {
+    const { university } = await createUniversityRequest(fields)
+    setAll((list) => [...list, university])
+    return university
+  }, [])
+
+  const update = useCallback(async (slug, fields) => {
+    const { university } = await updateUniversityRequest(slug, fields)
+    replace(slug, university)
+    return university
+  }, [])
+
+  const remove = useCallback(async (slug) => {
+    await deleteUniversityRequest(slug)
+    setAll((list) => list.filter((u) => u.slug !== slug))
+  }, [])
+
+  const suspend = useCallback(async (slug, reason) => {
+    const { university } = await suspendUniversityRequest(slug, reason)
+    replace(slug, university)
+    return university
+  }, [])
+
+  const reactivate = useCallback(async (slug) => {
+    const { university } = await reactivateUniversityRequest(slug)
+    replace(slug, university)
+    return university
+  }, [])
+
+  const value = useMemo(() => {
+    const universities = all.filter((u) => !u.suspended)
+    return {
+      universities,
+      allUniversities: all,
+      findUniversity: (slug) => universities.find((u) => u.slug === slug),
+      loading,
+      offline,
+      reload,
+      loadAll,
+      create,
+      update,
+      remove,
+      suspend,
+      reactivate,
+    }
+  }, [all, loading, offline, reload, loadAll, create, update, remove, suspend, reactivate])
+
+  return <UniversitiesContext.Provider value={value}>{children}</UniversitiesContext.Provider>
+}
+
+export default UniversitiesProvider
