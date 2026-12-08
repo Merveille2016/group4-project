@@ -127,6 +127,66 @@ describe('DELETE /api/universities/:slug', () => {
   });
 });
 
+describe('suspending a school', () => {
+  test('suspend and reactivate need a login', async () => {
+    await University.create({ slug: 'a', short: 'A', name: 'A school', city: 'Buea' });
+    const { app } = buildApp();
+    await request(app).post('/api/universities/a/suspend').expect(401);
+    await request(app).post('/api/universities/a/reactivate').expect(401);
+    await request(app).get('/api/universities?includeSuspended=true').expect(401);
+    expect((await University.findOne({ slug: 'a' })).suspended).toBe(false);
+  });
+
+  test('a suspended school is hidden from the public but kept, and can be restored', async () => {
+    const { agent, app } = await loggedInAgent();
+    await agent.post('/api/universities').send(school()).expect(201);
+    await agent.post('/api/universities').send(school({ short: 'OTHER' })).expect(201);
+
+    const res = await agent.post('/api/universities/test-u/suspend').send({ reason: '  Licence under review ' }).expect(200);
+    expect(res.body.university).toMatchObject({ slug: 'test-u', suspended: true, suspendedReason: 'Licence under review' });
+    expect(res.body.university.suspendedAt).toBeTruthy();
+
+    const publicList = await request(app).get('/api/universities').expect(200);
+    expect(publicList.body.universities.map((u) => u.slug)).toEqual(['other']);
+    await request(app).get('/api/universities/test-u').expect(404);
+
+    const adminList = await agent.get('/api/universities?includeSuspended=true').expect(200);
+    expect(adminList.body.universities.map((u) => u.slug)).toEqual(['test-u', 'other']);
+    await agent.get('/api/universities/test-u?includeSuspended=true').expect(200);
+
+    const back = await agent.post('/api/universities/test-u/reactivate').expect(200);
+    expect(back.body.university).toMatchObject({ suspended: false, suspendedAt: null, suspendedReason: null });
+    await request(app).get('/api/universities/test-u').expect(200);
+  });
+
+  test('editing a suspended school keeps it suspended', async () => {
+    const { agent } = await loggedInAgent();
+    await agent.post('/api/universities').send(school()).expect(201);
+    await agent.post('/api/universities/test-u/suspend').send({}).expect(200);
+    const res = await agent.put('/api/universities/test-u').send(school({ city: 'Douala' })).expect(200);
+    expect(res.body.university).toMatchObject({ city: 'Douala', suspended: true });
+  });
+
+  test('schools saved before suspension existed count as active', async () => {
+    await University.collection.insertOne({ slug: 'old', short: 'OLD', name: 'Old school', city: 'Buea', createdAt: new Date() });
+    const { app } = buildApp();
+    const res = await request(app).get('/api/universities').expect(200);
+    expect(res.body.universities.map((u) => u.slug)).toEqual(['old']);
+  });
+
+  test('404 for unknown schools, 409 when already in that state, 400 for a bad reason', async () => {
+    const { agent } = await loggedInAgent();
+    await agent.post('/api/universities/nope/suspend').expect(404);
+    await agent.post('/api/universities/nope/reactivate').expect(404);
+    await agent.post('/api/universities').send(school()).expect(201);
+    await agent.post('/api/universities/test-u/reactivate').expect(409);
+    await agent.post('/api/universities/test-u/suspend').send({ reason: 42 }).expect(400);
+    await agent.post('/api/universities/test-u/suspend').send({ reason: 'x'.repeat(301) }).expect(400);
+    await agent.post('/api/universities/test-u/suspend').expect(200);
+    await agent.post('/api/universities/test-u/suspend').expect(409);
+  });
+});
+
 describe('004-universities migration', () => {
   test('seeds an empty collection and leaves an edited one alone', async () => {
     const { db } = mongoose.connection;

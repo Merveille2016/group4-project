@@ -20,6 +20,10 @@ const universitySchema = new mongoose.Schema({
   websiteNote: { type: String, trim: true, maxlength: 200, default: null },
   phone: { type: String, trim: true, maxlength: 200, default: null },
   departments: { type: [departmentSchema], default: [] },
+  // A suspended school is hidden from the public site but kept so it can be restored
+  suspended: { type: Boolean, default: false },
+  suspendedAt: { type: Date, default: null },
+  suspendedReason: { type: String, trim: true, maxlength: 300, default: null },
 }, {
   timestamps: true,
   toJSON: {
