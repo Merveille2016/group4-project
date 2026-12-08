@@ -422,8 +422,22 @@
   min-width: 0;
 }
 
-.insights-chat .panel-heading h2 {
-  margin-bottom: 14px;
+/* A heading with a muted line under it, and controls on the right */
+.panel-heading .panel-sub {
+  max-width: 640px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.panel-heading:has(.panel-sub) {
+  align-items: flex-start;
+  margin-bottom: 18px;
+}
+
+.panel-heading:has(.panel-sub) h2 {
+  margin-bottom: 4px;
 }
 
 .period-select select {
@@ -433,7 +447,8 @@
   background: #fff;
   border: 1px solid var(--border);
   border-radius: 8px;
-  font: 14px Inter, sans-serif;
+  cursor: pointer;
+  font: 13px Inter, sans-serif;
 }
 
 .visually-hidden {
@@ -445,21 +460,21 @@
   white-space: nowrap;
 }
 
+/* The conversation only appears once something has been asked */
 .chat-log {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  height: 340px;
-  padding: 16px;
+  max-height: 400px;
+  margin-bottom: 14px;
+  padding: 2px;
   overflow-y: auto;
-  background: var(--light);
-  border-radius: 10px;
 }
 
 .chat-message {
-  max-width: 85%;
+  max-width: 80%;
   padding: 10px 14px;
-  border-radius: 12px;
+  border-radius: 14px;
   font-size: 14px;
   line-height: 1.55;
 }
@@ -475,8 +490,7 @@
 .chat-message.bot {
   align-self: flex-start;
   color: var(--ink);
-  background: #fff;
-  border: 1px solid var(--border);
+  background: var(--light);
   border-bottom-left-radius: 4px;
 }
 
@@ -489,7 +503,7 @@
 
 .chat-message.error {
   color: #b42318;
-  border-color: #fecdca;
+  background: #fef3f2;
 }
 
 .chat-message.pending {
@@ -504,26 +518,45 @@
   border-top-color: var(--navy);
 }
 
+.chat-suggestions-loading {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Before the first question: tidy cards. After it: one small scrolling row */
 .chat-suggestions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 8px;
-  margin: 14px 0;
+  margin-bottom: 14px;
 }
 
 .chat-suggestions button {
-  padding: 7px 12px;
-  color: var(--navy);
-  background: var(--blue-soft);
-  border: 1px solid #d6e4ff;
-  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  color: var(--ink);
+  text-align: left;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
   cursor: pointer;
   font-size: 13px;
   font-weight: 500;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.chat-suggestions button::after {
+  color: var(--muted);
+  content: "→";
 }
 
 .chat-suggestions button:hover:not(:disabled) {
-  background: #dce8ff;
+  background: #f8faff;
+  border-color: #b9cdf7;
 }
 
 .chat-suggestions button:disabled {
@@ -531,45 +564,103 @@
   opacity: 0.6;
 }
 
-.chat-form {
+.chat-suggestions .chat-more {
+  justify-content: center;
+  color: var(--blue);
+  background: none;
+  border-style: dashed;
+}
+
+.chat-suggestions .chat-more::after {
+  content: none;
+}
+
+.chat-suggestions.compact {
   display: flex;
-  gap: 10px;
+  gap: 6px;
+  padding-bottom: 4px;
+  overflow-x: auto;
+}
+
+.chat-suggestions.compact button {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  color: var(--navy);
+  background: var(--blue-soft);
+  border-color: transparent;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.chat-suggestions.compact button::after {
+  content: none;
+}
+
+/* A comfortable width for typing a question, lined up with the subtitle */
+.chat-form {
+  position: relative;
+  max-width: 640px;
 }
 
 .chat-form input {
-  flex: 1;
-  min-width: 0;
-  min-height: 42px;
-  padding: 0 12px;
-  border: 1px solid #d8e0ea;
-  border-radius: 8px;
+  width: 100%;
+  height: 44px;
+  padding: 0 52px 0 18px;
+  background: var(--light);
+  border: 1px solid var(--border);
+  border-radius: 999px;
   outline: none;
-  font: 15px Inter, sans-serif;
+  font: 14px Inter, sans-serif;
+  transition: background 0.15s, border-color 0.15s;
 }
 
 .chat-form input:focus {
+  background: #fff;
   border-color: var(--blue);
   box-shadow: 0 0 0 3px #3b82f626;
 }
 
+.chat-send {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  color: #fff;
+  background: var(--navy);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.chat-send:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
 @media (max-width: 800px) {
-  .chat-log {
-    height: 300px;
-    padding: 12px;
+  /* The controls go under the heading so the heading keeps its width */
+  .panel-heading:has(.panel-sub) {
+    flex-wrap: wrap;
   }
 
   .chat-message {
-    max-width: 95%;
+    max-width: 92%;
   }
 
-  /* One swipeable row instead of a tall stack of chips */
+  /* Cards would make a long stack on a phone, so they scroll sideways instead */
   .chat-suggestions {
-    flex-wrap: nowrap;
-    overflow-x: auto;
+    display: flex;
+    gap: 6px;
     padding-bottom: 4px;
+    overflow-x: auto;
   }
 
   .chat-suggestions button {
     flex-shrink: 0;
+    max-width: 240px;
+    white-space: normal;
   }
 }

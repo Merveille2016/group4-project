@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AuthError, insightReportRequest } from '../api'
-import FunnelChart from './FunnelChart'
+import FunnelChart, { FunnelSkeleton } from './FunnelChart'
 
 // The last 7 days of the funnel chart, for the dashboard
 function FunnelPanel() {
@@ -22,13 +22,14 @@ function FunnelPanel() {
     return () => { cancelled = true }
   }, [logout])
 
+  const period = <span className="funnel-period">Last 7 days · <Link to="/dashboard/insights">See all charts →</Link></span>
   if (state.error) return <p className="dashboard-notice" role="alert">{state.error}</p>
-  if (!state.funnels) return null
+  if (!state.funnels) return <FunnelSkeleton action={period} />
 
   return (
     <FunnelChart
       funnels={state.funnels}
-      action={<span className="funnel-period">Last 7 days · <Link to="/dashboard/insights">See all charts →</Link></span>}
+      action={period}
       onShow={(filter) => navigate('/dashboard/insights', { state: { filter } })}
     />
   )

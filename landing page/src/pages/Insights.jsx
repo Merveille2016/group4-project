@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AuthError, insightReportRequest, visitsRequest } from '../api'
-import { PERIODS, clockTime, duration, pageName, personName, plural, problemList } from '../utils/insights'
+import { PERIODS, clockTime, duration, initials, pageName, personName, plural, problemList } from '../utils/insights'
 import FunnelChart from '../components/FunnelChart'
 import universities, { findUniversity } from '../data/universities'
 import './Dashboard.css'
@@ -104,46 +104,58 @@ function SchoolVisitors({ report }) {
 
   return (
     <section className="panel schools-panel" aria-labelledby="schools-title">
-      <h2 id="schools-title">Visitors per school</h2>
-      {schools.length === 0 ? (
-        <p className="funnel-empty">Nobody opened a school page in the chosen period.</p>
-      ) : (
-        <>
-          <p className="funnel-summary">
-            <strong>{plural(report.visitors, 'visitor')}</strong> looked at {plural(schools.length, 'school')}.
-            “A day” is the average number of visitors a day over the period.
+      <div className="panel-heading">
+        <div>
+          <h2 id="schools-title">Visitors per school</h2>
+          <p className="panel-sub">
+            {schools.length === 0
+              ? 'Nobody opened a school page in the chosen period.'
+              : `${plural(report.visitors, 'visitor')} looked at ${plural(schools.length, 'school')}. “A day” is the average number of visitors per day.`}
           </p>
-          <ol className="school-bars">
-            {schools.map((s) => {
-              const school = findUniversity(s.slug)
-              const label = `${s.visitors} visitors, ${s.perDay} a day, ${s.views} views, ${duration(s.medianMs)} per visit (median)`
-              return (
-                <li key={s.slug} title={label}>
-                  <div className="funnel-label">
-                    <span>
-                      {school?.short || s.title || s.slug}
-                      {school && <small> {school.city}</small>}
-                    </span>
-                    <span>{plural(s.visitors, 'visitor')} · {s.perDay} a day · {duration(s.medianMs)} per visit</span>
-                  </div>
-                  <div className="school-track" aria-hidden="true">
-                    <div style={{ width: `${(s.visitors / max) * 100}%` }} />
-                  </div>
-                </li>
-              )
-            })}
-          </ol>
-        </>
+        </div>
+      </div>
+
+      {schools.length > 0 && (
+        <div className="rank-list" role="table" aria-label="Visitors per school">
+          <div className="rank-row rank-head" role="row">
+            <span role="columnheader">School</span>
+            <span role="columnheader">Visitors</span>
+            <span role="columnheader">A day</span>
+            <span role="columnheader">Per visit</span>
+          </div>
+          {schools.map((s) => {
+            const school = findUniversity(s.slug)
+            return (
+              <div className="rank-row" role="row" key={s.slug} title={`${s.views} views`}>
+                <span className="rank-bar" style={{ width: `${(s.visitors / max) * 100}%` }} aria-hidden="true" />
+                <span role="cell" className="rank-name">
+                  {school?.short || s.title || s.slug}
+                  {school && <small>{school.city}</small>}
+                </span>
+                <span role="cell">{s.visitors}</span>
+                <span role="cell">{s.perDay}</span>
+                <span role="cell">{duration(s.medianMs)}</span>
+              </div>
+            )
+          })}
+        </div>
       )}
+
       {unvisited.length > 0 && (
-        <p className="fields-help">
-          No visitors yet ({unvisited.length}): {unvisited.map((u) => u.short).join(', ')}.
-        </p>
+        <div className="chip-group">
+          <p>No visitors yet ({unvisited.length})</p>
+          <ul className="chip-list">
+            {unvisited.map((u) => <li key={u.slug}>{u.short}</li>)}
+          </ul>
+        </div>
       )}
       {missing.length > 0 && (
-        <p className="fields-help">
-          {plural(missing.reduce((n, s) => n + s.views, 0), 'view')} went to school pages that don’t exist: {missing.map((s) => `/universities/${s.slug}`).join(', ')}.
-        </p>
+        <div className="chip-group">
+          <p>Pages that don’t exist ({plural(missing.reduce((n, s) => n + s.views, 0), 'view')})</p>
+          <ul className="chip-list bad">
+            {missing.map((s) => <li key={s.slug}>/universities/{s.slug}</li>)}
+          </ul>
+        </div>
       )}
     </section>
   )
@@ -256,7 +268,7 @@ function BusiestCharts({ report }) {
     key: h,
     label: String(h).padStart(2, '0'),
     value: n,
-    detail: `${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00: ${plural(n, 'visit')}`,
+    detail: `${String(h).padStart(2, '0')}:00 to ${String((h + 1) % 24).padStart(2, '0')}:00: ${plural(n, 'visit')}`,
   }))
   const weekdays = report.weekdays.map((n, d) => ({ key: d, label: WEEKDAYS[d], value: n, detail: `${WEEKDAYS[d]}: ${plural(n, 'visit')}` }))
   const busiestWhen = { day: 'on', week: 'week starting', month: 'month:' }[report.bucket]
@@ -285,7 +297,7 @@ function BusiestCharts({ report }) {
                 <tr key={b.start}>
                   <td>{dayLabel(b.start, names.long)}</td>
                   <td>{b.visits}</td>
-                  <td>{b.visitors ?? '–'}</td>
+                  <td>{b.visitors ?? 'n/a'}</td>
                   <td>{b.schoolViews}</td>
                   <td>{b.searches}</td>
                 </tr>
@@ -343,15 +355,21 @@ function VisitList({ days, filter, onFilter, listRef }) {
             {data.visits.map((v) => (
               <li key={v.sessionId}>
                 <Link to={`/dashboard/insights/visits/${v.sessionId}`}>
-                  <span className="visit-who">
-                    <strong>{personName(v.person, v.visitorId)}</strong>
-                    {v.person?.name && <span>{v.person.email}</span>}
-                    {v.person?.matchedBy === 'browser' && <span className="visit-badge" title="Not logged in during this visit, but this browser logged in as them another time">same browser</span>}
+                  <span className={`avatar${v.person ? '' : ' anonymous'}`} aria-hidden="true">{initials(v.person)}</span>
+                  <span className="visit-main">
+                    <span className="visit-who">
+                      <strong>{personName(v.person, v.visitorId)}</strong>
+                      {v.person?.name && <span>{v.person.email}</span>}
+                      {v.person?.matchedBy === 'browser' && <span className="visit-badge" title="Not logged in during this visit, but this browser logged in as them another time">same browser</span>}
+                    </span>
+                    <span className="visit-when">
+                      {clockTime(v.start)} · {duration(v.durationMs)} · {plural(v.pages, 'page')} · ended on {pageName(v.lastPath)}
+                    </span>
                   </span>
-                  <span className="visit-when">
-                    {clockTime(v.start)} · {duration(v.durationMs)} · {plural(v.pages, 'page')} · ended on {pageName(v.lastPath)}
+                  <span className="visit-problems">
+                    {problemList(v.problems).map((p) => <span key={p} className="problem-tag">{p}</span>)}
                   </span>
-                  {v.issues > 0 && <span className="visit-problems">{problemList(v.problems).join(' · ')}</span>}
+                  <span className="visit-arrow" aria-hidden="true">›</span>
                 </Link>
               </li>
             ))}

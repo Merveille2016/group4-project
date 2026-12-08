@@ -111,10 +111,51 @@
 
 .funnel-steps {
   display: grid;
-  gap: 16px;
+  gap: 18px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Name on the left, a thin bar in the middle, numbers on the right */
+.funnel-steps li {
+  display: grid;
+  grid-template-columns: minmax(120px, 190px) 1fr 104px;
+  gap: 4px 16px;
+  align-items: center;
+}
+
+.funnel-step-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.funnel-step-count {
+  grid-column: 3;
+  grid-row: 1;
+  text-align: right;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.funnel-step-count span {
+  color: var(--muted);
+}
+
+.funnel-step-count small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.funnel-steps li > .funnel-track {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.funnel-steps li > .funnel-lost {
+  grid-column: 2;
+  justify-self: start;
 }
 
 .funnel-label {
@@ -137,7 +178,7 @@
 .funnel-track {
   display: flex;
   gap: 2px;
-  height: 22px;
+  height: 12px;
   background: var(--light);
   border-radius: 6px;
 }
@@ -292,36 +333,103 @@
   min-width: 0;
 }
 
-.school-bars {
+/* Plausible style list: a soft bar behind each name, numbers in columns */
+.rank-list {
   display: grid;
-  gap: 14px;
-  margin: 0 0 4px;
-  padding: 0;
-  list-style: none;
+  gap: 4px;
 }
 
-.school-bars small {
-  margin-left: 6px;
+.rank-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 80px 70px 90px;
+  gap: 12px;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rank-row > span:not(.rank-bar, .rank-name) {
+  position: relative;
+  text-align: right;
+}
+
+.rank-head span:first-child {
+  text-align: left;
+}
+
+.rank-head {
+  min-height: 28px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rank-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  min-width: 6px;
+  background: var(--blue-soft);
+  border-radius: 8px;
+}
+
+.rank-row:hover .rank-bar {
+  background: #dce8ff;
+}
+
+.rank-name {
+  position: relative;
+  font-weight: 600;
+}
+
+.rank-name small {
+  margin-left: 8px;
   color: var(--muted);
   font-size: 12px;
   font-weight: 400;
 }
 
-.school-track {
-  height: 14px;
+.chip-group {
+  margin-top: 18px;
 }
 
-/* Rounded at the data end only, anchored to the left */
-.school-track div {
-  min-width: 4px;
-  height: 100%;
-  background: var(--navy);
-  border-radius: 0 4px 4px 0;
+.chip-group p {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
-.school-bars li:hover .school-track div {
-  background: var(--blue);
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
+
+.chip-list li {
+  padding: 3px 10px;
+  color: var(--muted);
+  background: var(--light);
+  border-radius: 20px;
+  font-size: 12px;
+}
+
+.chip-list.bad li {
+  color: #b42318;
+  background: #fef3f2;
+}
+
 
 .busiest-panel {
   min-width: 0;
@@ -435,10 +543,12 @@
 
 .visit-list a {
   display: grid;
-  gap: 4px;
-  padding: 12px 8px;
+  grid-template-columns: 40px 1fr auto 14px;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 10px;
   color: var(--ink);
-  border-radius: 8px;
+  border-radius: 10px;
 }
 
 .visit-list a:hover,
@@ -446,11 +556,34 @@
   background: #f8faff;
 }
 
+.avatar {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  color: var(--navy);
+  background: var(--blue-soft);
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.avatar.anonymous {
+  color: var(--muted);
+  background: var(--light);
+}
+
+.visit-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
 .visit-who {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 10px;
+  gap: 2px 10px;
   font-size: 14px;
 }
 
@@ -473,10 +606,92 @@
 }
 
 .visit-problems {
-  color: #b42318;
-  font-size: 13px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
 }
 
+.problem-tag {
+  padding: 3px 10px;
+  color: #b42318;
+  background: #fef3f2;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.visit-arrow {
+  color: var(--muted);
+  font-size: 20px;
+}
+
+.visit-hero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.avatar.large {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  color: var(--navy);
+  background: #fff;
+  font-size: 22px;
+}
+
+.avatar.large.anonymous {
+  color: var(--muted);
+  background: #dbe5f5;
+}
+
+.insights-bar .visit-email {
+  padding: 8px 16px;
+  color: #fff;
+  background: var(--navy);
+  border-radius: 8px;
+}
+
+.insights-bar .visit-email:hover {
+  background: var(--navy-dark);
+}
+
+.visit-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.visit-stats div {
+  display: grid;
+  gap: 4px;
+  padding: 16px 18px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.visit-stats span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.visit-stats strong {
+  color: var(--navy);
+  font-family: Poppins, sans-serif;
+  font-size: 20px;
+}
+
+.visit-stats .bad strong {
+  color: #b42318;
+}
+
+/* Dots on a line, with problems marked in red */
 .timeline {
   display: grid;
   margin: 0;
@@ -485,25 +700,125 @@
 }
 
 .timeline li {
+  position: relative;
   display: grid;
-  grid-template-columns: 56px 1fr;
-  gap: 12px;
-  padding: 10px 0 10px 12px;
-  border-left: 3px solid var(--border);
+  grid-template-columns: 52px 20px 1fr;
+  gap: 10px;
+  align-items: start;
+  padding: 9px 0;
   font-size: 14px;
   line-height: 1.5;
-  overflow-wrap: anywhere;
 }
 
-.timeline li.problem {
-  color: #b42318;
-  border-left-color: var(--red);
+.timeline li::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 71px;
+  width: 2px;
+  background: var(--border);
+  content: "";
+}
+
+.timeline li:first-child::before {
+  top: 18px;
+}
+
+.timeline li:last-child::before {
+  bottom: calc(100% - 18px);
 }
 
 .timeline time {
+  padding-top: 1px;
   color: var(--muted);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.timeline-dot {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  margin: 6px 0 0 5px;
+  background: #fff;
+  border: 2px solid var(--blue);
+  border-radius: 50%;
+}
+
+.timeline-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  overflow-wrap: anywhere;
+}
+
+.timeline li.problem .timeline-dot {
+  background: var(--red);
+  border-color: var(--red);
+}
+
+.timeline li.problem .timeline-text {
+  color: #912018;
+}
+
+/* Placeholders in the chart's shape while it loads */
+.skeleton,
+.skeleton-ring {
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.skeleton {
+  display: block;
+  background: #e9eef5;
+  border-radius: 6px;
+}
+
+.skeleton-pill {
+  height: 32px;
+  border-radius: 20px;
+}
+
+.skeleton-line {
+  width: 40%;
+  height: 12px;
+  margin-bottom: 8px;
+}
+
+.skeleton-bar {
+  height: 22px;
+}
+
+.skeleton-ring {
+  width: 180px;
+  height: 180px;
+  margin: 0 auto;
+  border: 26px solid #e9eef5;
+  border-radius: 50%;
+}
+
+.funnel-loading {
+  color: var(--muted);
+}
+
+.chat-suggestions-loading {
+  margin: 14px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .skeleton-ring {
+    animation: none;
+  }
 }
 
 @media (max-width: 800px) {
@@ -520,9 +835,66 @@
     gap: 0;
   }
 
+  .rank-row {
+    grid-template-columns: 1fr 56px 44px 64px;
+    gap: 8px;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+
+  .rank-name small {
+    display: block;
+    margin: 0;
+  }
+
+  .visit-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .visit-hero .avatar.large {
+    width: 52px;
+    height: 52px;
+    font-size: 18px;
+  }
+
+  .visit-list a {
+    grid-template-columns: 36px 1fr 14px;
+    gap: 6px 12px;
+  }
+
+  .visit-list .avatar {
+    width: 36px;
+    height: 36px;
+  }
+
+  .visit-problems {
+    grid-column: 2;
+    grid-row: 2;
+    justify-content: flex-start;
+  }
+
+  .visit-arrow {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
   .funnel-body {
     grid-template-columns: 1fr;
     gap: 20px;
+  }
+
+  .funnel-steps li {
+    grid-template-columns: 1fr auto;
+  }
+
+  .funnel-steps li > .funnel-track,
+  .funnel-steps li > .funnel-lost {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+
+  .funnel-step-count {
+    grid-column: 2;
   }
 
   /* The school table hides its third column on phones; this one needs it */

@@ -63,7 +63,7 @@ function Privacy() {
           <h2 id="account-title">If you create an account</h2>
           <ul>
             <li>Your name, email address and whether you verified it.</li>
-            <li>Your password, stored only as a one-way hash, so nobody can read it, us included.</li>
+            <li>Your password, stored only as a one way hash, so nobody can read it, us included.</li>
             <li>If you turn on two factor login, its secret is stored encrypted, and your backup codes as hashes.</li>
             <li>When you last logged in, and failed login attempts, so we can lock out someone guessing your password.</li>
             <li>When you log in or ask for a password reset, your IP address and browser name are kept with that record until it expires.</li>

@@ -9,7 +9,7 @@ export const periodLabel = (days) => PERIODS.find((p) => p.days === days)?.label
 
 // Same wording as the chat answers: 45s, 2m 5s, 1h 10m
 export function duration(ms) {
-  if (ms == null) return '–'
+  if (ms == null) return 'n/a'
   const seconds = Math.round(ms / 1000)
   if (seconds < 60) return `${seconds}s`
   const minutes = Math.floor(seconds / 60)
@@ -27,9 +27,23 @@ const PAGE_NAMES = {
   '/reset-password': 'Reset password',
   '/verify-email': 'Verify email',
   '/dashboard': 'Dashboard',
+  '/dashboard/insights': 'Visitor insights',
+  '/privacy': 'Privacy',
 }
 
-export const pageName = (page) => PAGE_NAMES[page] || page
+export function pageName(page) {
+  if (PAGE_NAMES[page]) return PAGE_NAMES[page]
+  if (page.startsWith('/universities/')) return 'A school page'
+  if (page.startsWith('/dashboard/insights/visits/')) return 'A visit timeline'
+  return page
+}
+
+// Two letters for the round badge next to a name, or "?" for anonymous visitors
+export function initials(person) {
+  if (!person) return '?'
+  const words = (person.name || person.email).split(/[\s@.]+/).filter(Boolean)
+  return words.slice(0, 2).map((w) => w[0].toUpperCase()).join('')
+}
 
 // "Jane Doe", or a short tag for someone who never logged in
 export const personName = (person, visitorId) => (person ? person.name || person.email : `Anonymous visitor ${visitorId.slice(-4)}`)

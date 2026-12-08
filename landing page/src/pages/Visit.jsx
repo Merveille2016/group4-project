@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AuthError, visitRequest } from '../api'
-import { clockTime, duration, pageName, personName, plural } from '../utils/insights'
+import { clockTime, duration, initials, pageName, personName, plural } from '../utils/insights'
 import './Dashboard.css'
 import './Insights.css'
 
@@ -22,7 +22,18 @@ const CALLS = {
 function placeName(path, data) {
   if (path.startsWith('/universities/')) return `the ${data.title || path.slice('/universities/'.length)} school page`
   if (path === '/') return 'the home page'
+  if (path === '/dashboard') return 'the dashboard'
+  if (path.startsWith('/dashboard/insights/visits/')) return 'a visit timeline'
   return `the ${pageName(path).toLowerCase()} page`
+}
+
+// The tracker describes a click as tag#id.class "text"; show it the way a person would say it
+function clickTarget(target = '') {
+  const text = target.match(/"(.*)"$/)?.[1]
+  const tag = target.split(/[#. ]/)[0]
+  const kind = { a: 'link', button: 'button' }[tag] || 'element'
+  if (!text) return `a ${kind}`
+  return `the “${text.length >= 40 ? `${text}…` : text}” ${kind}`
 }
 
 const stayed = (ms) => (ms ? ` and stayed ${duration(ms)}` : '')
@@ -54,9 +65,9 @@ function describe(e) {
     case 'form_error':
       return { text: `Saw “${d.message}” after using “${d.field}”`, problem: true }
     case 'rage_click':
-      return { text: `Clicked ${d.target} again and again`, problem: true }
+      return { text: `Clicked ${clickTarget(d.target)} again and again`, problem: true }
     case 'dead_click':
-      return { text: `Clicked ${d.target}, but nothing happened`, problem: true }
+      return { text: `Clicked ${clickTarget(d.target)}, but nothing happened`, problem: true }
     case 'js_error':
       return { text: `The page hit an error: ${d.message}`, problem: true }
     default:
@@ -95,24 +106,28 @@ function Visit() {
   const last = visit?.events.at(-1)
   const problems = lines.filter((l) => l.line.problem).length
 
+  const end = last && new Date(last.ts).getTime() + (last.durationMs || 0)
+  const pages = visit ? visit.events.filter((e) => e.type === 'page_view' && !e.data?.resumed).length : 0
+
   return (
     <main className="dashboard">
       <section className="dashboard-hero">
         <p className="eyebrow light">Visitor insights</p>
-        <h1>{visit ? personName(visit.person, visit.visitorId) : 'One visit'}</h1>
-        {visit && (
-          <p className="dashboard-sub">
-            {clockTime(visit.events[0].ts)} · {duration(new Date(last.ts).getTime() + (last.durationMs || 0) - start)} · {plural(problems, 'problem')}
-          </p>
-        )}
+        <div className="visit-hero">
+          {visit && <span className={`avatar large${visit.person ? '' : ' anonymous'}`} aria-hidden="true">{initials(visit.person)}</span>}
+          <div>
+            <h1>{visit ? personName(visit.person, visit.visitorId) : 'One visit'}</h1>
+            {visit && <p className="dashboard-sub">{visit.person ? visit.person.email : 'Never logged in, so we don’t know who this was'}</p>}
+          </div>
+        </div>
       </section>
 
       <div className="dashboard-body">
         <div className="insights-bar">
           <Link to="/dashboard/insights">← Back to visitor insights</Link>
           {visit?.person && (
-            <a href={`mailto:${visit.person.email}?subject=${encodeURIComponent('Your visit to UniGuide Cameroon')}`}>
-              Email {visit.person.email}
+            <a className="visit-email" href={`mailto:${visit.person.email}?subject=${encodeURIComponent('Your visit to UniGuide Cameroon')}`}>
+              Email them
             </a>
           )}
         </div>
@@ -121,23 +136,39 @@ function Visit() {
         {!loading && state.error && <p className="dashboard-notice" role="alert">{state.error}</p>}
 
         {visit && (
-          <section className="panel" aria-labelledby="timeline-title">
-            <h2 id="timeline-title">What happened</h2>
-            {visit.person?.matchedBy === 'browser' && (
-              <p className="funnel-summary">
-                They weren’t logged in during this visit, but the same browser logged in as {visit.person.email} another time.
-                On a shared computer this could be someone else.
-              </p>
-            )}
-            <ol className="timeline">
-              {lines.map(({ e, line }, i) => (
-                <li key={i} className={line.problem ? 'problem' : undefined}>
-                  <time dateTime={e.ts} title={clockTime(e.ts)}>{offset(new Date(e.ts).getTime() - start)}</time>
-                  <span>{line.text}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
+          <>
+            <div className="visit-stats">
+              <div><span>When</span><strong>{clockTime(visit.events[0].ts)}</strong></div>
+              <div><span>How long</span><strong>{duration(end - start)}</strong></div>
+              <div><span>Pages</span><strong>{pages}</strong></div>
+              <div className={problems > 0 ? 'bad' : undefined}><span>Problems</span><strong>{problems}</strong></div>
+            </div>
+
+            <section className="panel" aria-labelledby="timeline-title">
+              <div className="panel-heading">
+                <div>
+                  <h2 id="timeline-title">What happened</h2>
+                  <p className="panel-sub">
+                    {visit.person?.matchedBy === 'browser'
+                      ? `They weren’t logged in during this visit, but the same browser logged in as ${visit.person.email} another time. On a shared computer this could be someone else.`
+                      : 'Every step of the visit in order. Times count from when it started.'}
+                  </p>
+                </div>
+              </div>
+              <ol className="timeline">
+                {lines.map(({ e, line }, i) => (
+                  <li key={i} className={line.problem ? 'problem' : undefined}>
+                    <time dateTime={e.ts} title={clockTime(e.ts)}>{offset(new Date(e.ts).getTime() - start)}</time>
+                    <span className="timeline-dot" aria-hidden="true" />
+                    <span className="timeline-text">
+                      {line.text}
+                      {line.problem && <span className="problem-tag">Problem</span>}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          </>
         )}
       </div>
     </main>

@@ -1,0 +1,59 @@
+/* Fills the screen so the footer stays at the bottom while the session is checked */
+.auth-checking {
+  min-height: calc(100vh - var(--nav-height));
+  min-height: calc(100svh - var(--nav-height));
+  background: var(--light);
+}
+
+.auth-checking-band {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 48px var(--gutter) 88px;
+  color: #bfdbfe;
+  background: var(--navy);
+  font-size: 15px;
+}
+
+.auth-checking-band p {
+  margin: 0;
+}
+
+/* Shown only if the check takes a moment, so a quick one doesn't flicker */
+.auth-checking-band > * {
+  opacity: 0;
+  animation: auth-checking-show 0.2s ease 0.3s forwards;
+}
+
+.auth-checking-spinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid #ffffff40;
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: auth-checking-show 0.2s ease 0.3s forwards, auth-checking-spin 0.7s linear infinite;
+}
+
+@keyframes auth-checking-show {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes auth-checking-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-checking-spinner {
+    animation: auth-checking-show 0.2s ease 0.3s forwards;
+  }
+}
+
+@media (max-width: 800px) {
+  .auth-checking-band {
+    padding: 36px 20px 80px;
+  }
+}

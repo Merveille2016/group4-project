@@ -114,7 +114,7 @@ const INTENTS = [
 
       const drop = biggestDrop(funnels);
       if (drop) {
-        lines.push(`Biggest drop-off is in "${drop.funnel.title}": only ${drop.step.ofPrevious}% of the ${drop.previous.count} who got to "${lower(drop.previous.name)}" went on to "${lower(drop.step.name)}".`);
+        lines.push(`The biggest drop is in "${drop.funnel.title}": only ${drop.step.ofPrevious}% of the ${drop.previous.count} who got to "${lower(drop.previous.name)}" went on to "${lower(drop.step.name)}".`);
       }
       return lines;
     },
