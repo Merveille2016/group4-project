@@ -66,11 +66,12 @@ export function insightReportRequest(report, days) {
 
 // filter is "trouble" or "all"; a funnel id with stoppedAt or reached, or a
 // school, lists those visits instead
-export function visitsRequest({ days, filter, funnel, stoppedAt, reached, school, skip = 0, limit }) {
+export function visitsRequest({ days, filter, funnel, stoppedAt, reached, school, visitor, skip = 0, limit }) {
   const step = stoppedAt ? { stoppedAt } : { reached }
   let which = { filter }
   if (funnel) which = { funnel, ...step }
   else if (school) which = { school }
+  else if (visitor) which = { visitor }
   const query = new URLSearchParams({ days, skip, ...(limit && { limit }), ...which })
   return request(`/api/admin/insights/visits?${query}`, { fallbackError: 'Could not load the visits.' })
 }
@@ -83,6 +84,11 @@ export function usersRequest({ search = '', skip = 0 } = {}) {
 
 export function setRoleRequest(id, role) {
   return request(`/api/admin/users/${encodeURIComponent(id)}/role`, { method: 'PUT', body: { role }, fallbackError: 'Could not change the role.' })
+}
+
+// Time spent: overall, per feature, and one page of people
+export function timeRequest({ days, skip = 0 }) {
+  return request(`/api/admin/insights/time?${new URLSearchParams({ days, skip })}`, { fallbackError: 'Could not load the time spent.' })
 }
 
 export function visitRequest(sessionId) {

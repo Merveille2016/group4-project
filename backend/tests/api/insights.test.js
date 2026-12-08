@@ -129,6 +129,10 @@ describe('visits', () => {
     await agent.get('/api/admin/insights/visits?limit=0').expect(400);
     await agent.get('/api/admin/insights/visits?limit=51').expect(400);
     await agent.get('/api/admin/insights/visits?limit=5').expect(200);
+    await agent.get('/api/admin/insights/visits?visitor=bad!').expect(400);
+    const time = await agent.get('/api/admin/insights/time?days=30').expect(200);
+    expect(time.body).toMatchObject({ days: 30, totals: { visits: 0 }, features: [], people: { total: 0, rows: [] } });
+    await agent.get('/api/admin/insights/time?skip=-2').expect(400);
     await agent.get('/api/admin/insights/visits?school=../../x').expect(400);
     await agent.get('/api/admin/insights/visits?school=ictu').expect(200);
   });

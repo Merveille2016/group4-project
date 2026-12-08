@@ -167,9 +167,9 @@ describe('schools', () => {
     expect(await insights.schools(range)).toEqual({
       visitors: 3,
       schools: [
-        { slug: 'ictu', title: 'ICTU', notFound: false, views: 3, visits: 3, visitors: 2, visitorDays: 3, perDay: 0.4, medianMs: 40000 },
-        { slug: 'ub', title: 'UB', notFound: false, views: 1, visits: 1, visitors: 1, visitorDays: 1, perDay: 0.1, medianMs: 20000 },
-        { slug: 'nope', title: 'School not found', notFound: true, views: 1, visits: 1, visitors: 1, visitorDays: 1, perDay: 0.1, medianMs: 2000 },
+        { slug: 'ictu', title: 'ICTU', notFound: false, views: 3, visits: 3, visitors: 2, visitorDays: 3, perDay: 0.4, medianMs: 40000, totalMs: 140000, avgPerVisitorMs: 70000 },
+        { slug: 'ub', title: 'UB', notFound: false, views: 1, visits: 1, visitors: 1, visitorDays: 1, perDay: 0.1, medianMs: 20000, totalMs: 20000, avgPerVisitorMs: 20000 },
+        { slug: 'nope', title: 'School not found', notFound: true, views: 1, visits: 1, visitors: 1, visitorDays: 1, perDay: 0.1, medianMs: 2000, totalMs: 2000, avgPerVisitorMs: 2000 },
       ],
     });
   });

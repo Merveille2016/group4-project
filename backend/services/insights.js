@@ -599,6 +599,9 @@ async function schools(range, { timeZone = config.tracking.timeZone } = {}) {
         visitorDays: s.visitorDays.size,
         perDay: Math.round((s.visitorDays.size / days) * 10) / 10,
         medianMs: roundMs(median([...s.visits.values()])),
+        // All the time spent on this school's page, and that shared out per person
+        totalMs: roundMs([...s.visits.values()].reduce((sum, ms) => sum + ms, 0)),
+        avgPerVisitorMs: roundMs([...s.visits.values()].reduce((sum, ms) => sum + ms, 0) / s.visitors.size),
       }))
       .sort((a, b) => b.visitors - a.visitors || b.views - a.views),
   };

@@ -357,7 +357,7 @@
 .rank-row {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 76px 64px 100px 100px 84px;
+  grid-template-columns: 1fr 70px 56px 96px 96px 100px 110px;
   gap: 12px;
   align-items: center;
   min-height: 38px;
@@ -368,6 +368,10 @@
 
 .rank-list.long .rank-row {
   grid-template-columns: 1fr 64px 100px 100px;
+}
+
+.rank-list.features .rank-row {
+  grid-template-columns: 1fr 80px 90px 110px 120px;
 }
 
 .rank-row > span:not(.rank-bar, .rank-name) {
@@ -562,6 +566,77 @@
 
 .column-table .table-wrap {
   margin-top: 10px;
+}
+
+/* Time spent: three headline numbers, then features and people */
+.time-panel {
+  min-width: 0;
+}
+
+.time-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.time-stats div {
+  display: grid;
+  gap: 4px;
+  padding: 16px 18px;
+  background: var(--light);
+  border-radius: 12px;
+}
+
+.time-stats span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.time-stats strong {
+  color: var(--navy);
+  font-family: Poppins, sans-serif;
+  font-size: 24px;
+}
+
+.time-stats small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.time-subhead {
+  margin: 26px 0 10px;
+  font-family: Poppins, sans-serif;
+  font-size: 15px;
+}
+
+.time-person {
+  display: grid;
+  grid-template-columns: 40px 1fr auto 14px;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  padding: 12px 10px;
+  color: var(--ink);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.time-person:hover,
+.time-person:focus-visible {
+  background: #f8faff;
+}
+
+.time-total {
+  color: var(--navy);
+  font-family: Poppins, sans-serif;
+  font-size: 16px;
 }
 
 .visits-panel {
@@ -1028,14 +1103,42 @@
     margin-bottom: 16px;
   }
 
-  /* The columns don't fit a phone: name on top, numbers in one line below */
+
+  /* One line for the email, cut short if it is long */
+  .visit-who .visit-email-text {
+    display: block;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 800px) {
+  .time-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .time-person {
+    grid-template-columns: 36px 1fr auto;
+    gap: 6px 12px;
+  }
+
+  .time-person .visit-arrow {
+    display: none;
+  }
+}
+
+/* Below laptop width the columns get too narrow: name on top, numbers in one line below */
+@media (max-width: 1100px) {
   .rank-head,
   .rank-row > span[role="cell"]:not(.rank-name) {
     display: none;
   }
 
   .rank-row,
-  .rank-list.long .rank-row {
+  .rank-list.long .rank-row,
+  .rank-list.features .rank-row {
     grid-template-columns: 1fr;
     padding: 8px 12px;
   }
@@ -1049,14 +1152,5 @@
     color: var(--muted);
     font-size: 12px;
     font-weight: 400;
-  }
-
-  /* One line for the email, cut short if it is long */
-  .visit-who .visit-email-text {
-    display: block;
-    width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 }

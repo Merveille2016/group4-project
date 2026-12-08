@@ -56,12 +56,23 @@ function createInsightsRouter() {
   });
 
   // Visits one by one: who it was, what went wrong, and the full timeline
+  // Time spent on the site, per feature and per person (ten people a page)
+  router.get('/time', async (req, res) => {
+    const days = parseDays(req.query.days);
+    if (!days) return res.status(400).json({ message: `days must be a whole number from 1 to ${MAX_DAYS}` });
+    const skip = req.query.skip === undefined ? 0 : Number(req.query.skip);
+    if (!Number.isInteger(skip) || skip < 0) return res.status(400).json({ message: 'skip must be a whole number' });
+    return res.json({ days, ...await journeys.timeSpent(insights.rangeFor(days), { skip }) });
+  });
+
   router.get('/visits', async (req, res) => {
     const days = parseDays(req.query.days);
     if (!days) return res.status(400).json({ message: `days must be a whole number from 1 to ${MAX_DAYS}` });
     const filter = req.query.filter === 'all' ? 'all' : 'trouble';
     const funnel = typeof req.query.funnel === 'string' ? req.query.funnel : undefined;
     const school = typeof req.query.school === 'string' ? req.query.school : undefined;
+    const visitor = typeof req.query.visitor === 'string' ? req.query.visitor : undefined;
+    if (visitor !== undefined && !/^[A-Za-z0-9_-]{8,64}$/.test(visitor)) return res.status(400).json({ message: 'Unknown visitor' });
     if (school !== undefined && !/^[a-z0-9-]{1,80}$/i.test(school)) return res.status(400).json({ message: 'Unknown school' });
     const skip = req.query.skip === undefined ? 0 : Number(req.query.skip);
     if (!Number.isInteger(skip) || skip < 0) return res.status(400).json({ message: 'skip must be a whole number' });
@@ -71,7 +82,7 @@ function createInsightsRouter() {
       return res.status(400).json({ message: `limit must be a whole number from 1 to ${journeys.LIST_LIMIT}` });
     }
     const result = await journeys.visits(insights.rangeFor(days), {
-      filter, funnel, stoppedAt: Number(req.query.stoppedAt), reached: Number(req.query.reached), school, skip, limit,
+      filter, funnel, stoppedAt: Number(req.query.stoppedAt), reached: Number(req.query.reached), school, visitor, skip, limit,
     });
     if (!result) return res.status(400).json({ message: 'Unknown funnel step' });
     return res.json({ days, filter, ...result });

@@ -5,6 +5,7 @@ import { AuthError, insightReportRequest, visitsRequest } from '../api'
 import { PERIODS, clockTime, duration, initials, pageName, personName, plural, problemList } from '../utils/insights'
 import FunnelChart from '../components/FunnelChart'
 import Pagination from '../components/Pagination'
+import TimeSpent from '../components/TimeSpent'
 import { AdminHead } from '../components/DashboardLayout'
 import { useUniversities } from '../universities/UniversitiesContext'
 import './Dashboard.css'
@@ -194,7 +195,8 @@ function SchoolVisitors({ report: pageReport, onShow }) {
             <span role="columnheader">Views</span>
             <span role="columnheader">Days visited</span>
             <span role="columnheader">Avg per day</span>
-            {!long && <span role="columnheader">Per visit</span>}
+            {!long && <span role="columnheader">Time per visit</span>}
+            {!long && <span role="columnheader">Time per visitor</span>}
           </div>
           {schools.map((s) => {
             const school = findUniversity(s.slug)
@@ -213,7 +215,7 @@ function SchoolVisitors({ report: pageReport, onShow }) {
                   {school && <small>{school.city}</small>}
                   {/* The numbers in one line, for phones where the columns don't fit */}
                   <span className="rank-meta">
-                    {[!long && plural(s.visitors, 'visitor'), plural(s.views, 'view'), `${plural(s.visitorDays, 'day')} visited`, `${average(s)} per day`, !long && duration(s.medianMs)].filter(Boolean).join(' · ')}
+                    {[!long && plural(s.visitors, 'visitor'), plural(s.views, 'view'), `${plural(s.visitorDays, 'day')} visited`, `${average(s)} per day`, !long && `${duration(s.medianMs)} per visit`, !long && `${duration(s.avgPerVisitorMs)} per visitor`].filter(Boolean).join(' · ')}
                   </span>
                 </span>
                 {!long && <span role="cell">{s.visitors}</span>}
@@ -221,6 +223,7 @@ function SchoolVisitors({ report: pageReport, onShow }) {
                 <span role="cell">{s.visitorDays}</span>
                 <span role="cell" title={`${s.visitorDays} days visited ÷ ${report.days} days`}>{average(s)}</span>
                 {!long && <span role="cell">{duration(s.medianMs)}</span>}
+                {!long && <span role="cell" title={`${duration(s.totalMs)} in total ÷ ${plural(s.visitors, 'visitor')}`}>{duration(s.avgPerVisitorMs)}</span>}
               </div>
             )
           })}
@@ -410,6 +413,7 @@ const VISITS_PER_PAGE = 5
 function visitsQuery(days, filter) {
   if (filter.funnel) return { days, funnel: filter.funnel, stoppedAt: filter.stoppedAt, reached: filter.reached }
   if (filter.school) return { days, school: filter.school }
+  if (filter.visitor) return { days, visitor: filter.visitor }
   return { days, filter: filter.kind }
 }
 
@@ -450,7 +454,7 @@ function VisitList({ days, filter, onFilter, listRef }) {
       <div className="funnel-picker" role="group" aria-label="Which visits">
         <button type="button" aria-pressed={filter.kind === 'trouble'} onClick={() => onFilter({ kind: 'trouble' })}>Had trouble</button>
         <button type="button" aria-pressed={filter.kind === 'all'} onClick={() => onFilter({ kind: 'all' })}>Everyone</button>
-        {(filter.funnel || filter.school) && <button type="button" aria-pressed="true">{filter.label}</button>}
+        {(filter.funnel || filter.school || filter.visitor) && <button type="button" aria-pressed="true">{filter.label}</button>}
       </div>
 
       {loading && !data && <p className="funnel-empty" aria-busy="true">Loading visits...</p>}
@@ -561,6 +565,7 @@ function Insights() {
         {state.error && <p className="dashboard-notice" role="alert">{state.error}</p>}
         {!state.funnels && state.loading && <p className="insights-loading" aria-busy="true">Loading the reports...</p>}
 
+        <TimeSpent days={days} onShowPerson={showVisits} />
         {state.timing && <SignupTiming report={state.timing} />}
         {state.funnels && <FunnelChart funnels={state.funnels} onShow={showVisits} />}
         {state.forms && <FormFields forms={state.forms} />}

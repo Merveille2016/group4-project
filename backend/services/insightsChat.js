@@ -1,4 +1,5 @@
 const insights = require('./insights');
+const journeys = require('./journeys');
 
 const DEFAULT_DAYS = 7;
 const MAX_DAYS = 90;
@@ -318,11 +319,16 @@ const INTENTS = [
     label: 'Where do people spend the most time?',
     keywords: ['time', 'spend', 'spent', 'longest', 'section', 'pages', 'most viewed', 'popular', 'position'],
     async answer(range, days) {
-      const [{ pages }, { sections }] = await Promise.all([insights.pageTimes(range), insights.sectionTimes(range)]);
+      const [{ pages }, { sections }, { totals }] = await Promise.all([
+        insights.pageTimes(range), insights.sectionTimes(range), journeys.timeSpent(range),
+      ]);
       if (pages.length === 0) return noVisits(days);
 
       const top = [...pages].sort((a, b) => b.totalMs - a.totalMs).slice(0, 4);
-      const lines = [`Most time goes to ${top.map((p) => `${pageName(p.page)} (${duration(p.medianMs)} per visit, ${plural(p.sessions, 'visit')})`).join('; ')}.`];
+      const lines = [
+        `In ${period(days)}, visitors spent ${duration(totals.totalMs)} on the site: about ${duration(totals.avgPerVisitorMs)} per person and ${duration(totals.avgPerVisitMs)} per visit.`,
+      ];
+      lines.push(`Most time goes to ${top.map((p) => `${pageName(p.page)} (${duration(p.medianMs)} per visit, ${plural(p.sessions, 'visit')})`).join('; ')}.`);
       top.slice(0, 2).forEach((p) => {
         const parts = sections.filter((s) => s.page === p.page).slice(0, 3);
         if (parts.length > 1) {
