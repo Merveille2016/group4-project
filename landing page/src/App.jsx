@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom'
 import AuthProvider from './auth/AuthProvider'
+import UniversitiesProvider from './universities/UniversitiesProvider'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import ConsentBanner from './components/ConsentBanner'
@@ -23,6 +24,7 @@ function App() {
 
   return (
     <AuthProvider>
+      <UniversitiesProvider>
       <div className="app">
         <Navbar />
         <Routes>
@@ -42,6 +44,7 @@ function App() {
         <Footer />
         <ConsentBanner />
       </div>
+      </UniversitiesProvider>
     </AuthProvider>
   )
 }

@@ -5,7 +5,13 @@ const Dashboard = () => {
   const navigate = useNavigate();
   
   // Get the user info we saved in localStorage during login
-  const user = JSON.parse(localStorage.getItem('user'));
+  // Parse safely: a bad value (e.g. the string "undefined") must not crash the page
+  let user = null;
+  try {
+    user = JSON.parse(localStorage.getItem('user'));
+  } catch {
+    localStorage.removeItem('user');
+  }
 
   const handleLogout = () => {
     localStorage.clear(); // Clear the token and user data

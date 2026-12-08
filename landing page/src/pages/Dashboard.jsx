@@ -5,16 +5,18 @@ import DeleteAccount from '../components/DeleteAccount'
 import FunnelPanel from '../components/FunnelPanel'
 import InsightsChat from '../components/InsightsChat'
 import TwoFactorSettings from '../components/TwoFactorSettings'
-import universities from '../data/universities'
+import SchoolManager from '../components/SchoolManager'
+import { useUniversities } from '../universities/UniversitiesContext'
 import programmes from '../data/programmes'
 import './Dashboard.css'
 import { firstName } from '../utils/name'
 
-const totalDepartments = universities.reduce((n, u) => n + u.departments.length, 0)
-const totalCourses = universities.reduce((n, u) => n + u.departments.reduce((m, d) => m + d.courses.length, 0), 0)
-
 function Dashboard() {
   const { user, logout, backupCodesLeft } = useAuth()
+  // Counts what visitors can see, so suspended schools are left out
+  const { universities } = useUniversities()
+  const totalDepartments = universities.reduce((n, u) => n + u.departments.length, 0)
+  const totalCourses = universities.reduce((n, u) => n + u.departments.reduce((m, d) => m + d.courses.length, 0), 0)
   const [status, setStatus] = useState({ loading: true, error: '', message: '' })
 
   useEffect(() => {
@@ -84,6 +86,8 @@ function Dashboard() {
             </div>
           </section>
         </div>
+
+        <SchoolManager />
 
         <FunnelPanel />
 

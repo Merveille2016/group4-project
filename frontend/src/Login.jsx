@@ -16,13 +16,19 @@ const Login = () => {
     setLoading(true);
 
     try {
-      const response = await axios.post('http://localhost:5000/api/auth/login', {
-        email,
-        password
-      });
+      const response = await axios.post(
+        'http://localhost:5000/api/auth/login',
+        { email, password },
+        { withCredentials: true } // the backend keeps the session in a cookie
+      );
 
-      localStorage.setItem('token', response.data.token);
-      localStorage.setItem('user', JSON.stringify(response.data.admin));
+      if (response.data.twoFactorRequired) {
+        setError(response.data.message);
+        setLoading(false);
+        return;
+      }
+
+      localStorage.setItem('user', JSON.stringify(response.data.admin ?? null));
 
       navigate('/dashboard');
       
