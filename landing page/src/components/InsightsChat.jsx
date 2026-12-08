@@ -12,6 +12,8 @@ function InsightsChat() {
   const [questions, setQuestions] = useState(null)
   const [messages, setMessages] = useState([])
   const [showAll, setShowAll] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef(null)
   const [draft, setDraft] = useState('')
   const [days, setDays] = useState(7)
   const [loading, setLoading] = useState(false)
@@ -28,6 +30,20 @@ function InsightsChat() {
       })
     return () => { cancelled = true }
   }, [logout])
+
+  // The questions dropdown closes on a click elsewhere or Escape
+  useEffect(() => {
+    if (!menuOpen) return undefined
+    const close = (event) => {
+      if (event.type === 'keydown' ? event.key === 'Escape' : !menuRef.current?.contains(event.target)) setMenuOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [menuOpen])
 
   // Keep the newest message in view without scrolling the whole page
   useEffect(() => {
@@ -93,36 +109,73 @@ function InsightsChat() {
       )}
 
       {questions === null && <p className="chat-suggestions-loading" aria-busy="true">Loading questions...</p>}
-      {shown?.length > 0 && (
-        <div className={`chat-suggestions${started ? ' compact' : ''}`}>
+      {!started && shown?.length > 0 && (
+        <div className="chat-suggestions">
           {shown.map((q) => (
             <button type="button" key={q.id} onClick={() => ask({ intent: q.id, label: q.label })} disabled={loading}>
               {q.label}
             </button>
           ))}
-          {!started && !showAll && questions.length > FIRST_QUESTIONS && (
-            <button type="button" className="chat-more" onClick={() => setShowAll(true)}>
-              More questions ({questions.length - FIRST_QUESTIONS})
+          {questions.length > FIRST_QUESTIONS && (
+            <button type="button" className="chat-more" aria-expanded={showAll} onClick={() => setShowAll((all) => !all)}>
+              {showAll ? 'Show fewer' : `More questions (${questions.length - FIRST_QUESTIONS})`}
             </button>
           )}
         </div>
       )}
 
-      <form className="chat-form" onSubmit={handleSubmit}>
-        <input
-          aria-label="Ask about visitors"
-          placeholder="Ask a question about your visitors"
-          maxLength={300}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          disabled={loading}
-        />
-        <button type="submit" className="chat-send" aria-label="Ask" disabled={loading || !draft.trim()}>
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-            <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-      </form>
+      <div className="chat-bar">
+        <form className="chat-form" onSubmit={handleSubmit}>
+          <input
+            aria-label="Ask about visitors"
+            placeholder="Ask a question about your visitors"
+            maxLength={300}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            disabled={loading}
+          />
+          <button type="submit" className="chat-send" aria-label="Ask" disabled={loading || !draft.trim()}>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </form>
+
+        {started && questions?.length > 0 && (
+          <div className="chat-menu" ref={menuRef}>
+            <button
+              type="button"
+              className="chat-menu-toggle"
+              aria-expanded={menuOpen}
+              aria-controls="chat-questions"
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              Suggested questions
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            {menuOpen && (
+              <ul className="chat-menu-list" id="chat-questions">
+                {questions.map((q) => (
+                  <li key={q.id}>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => {
+                        setMenuOpen(false)
+                        ask({ intent: q.id, label: q.label })
+                      }}
+                    >
+                      {q.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   )
 }
