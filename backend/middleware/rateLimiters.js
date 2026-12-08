@@ -51,6 +51,20 @@ function createRateLimiters(overrides = {}) {
       keyGenerator: byIp,
     }),
 
+    verifyEmail: makeLimiter(limits.verifyEmail, {
+      message: 'Too many verification attempts. Please try again later.',
+      keyGenerator: byIp,
+    }),
+
+    resendVerificationByIp: makeLimiter(limits.resendVerification, {
+      message: 'Too many verification emails requested. Please try again later.',
+      keyGenerator: byIp,
+    }),
+    resendVerificationByEmail: makeLimiter(limits.resendVerificationPerEmail, {
+      message: 'Too many verification emails for this address. Please try again later.',
+      keyGenerator: (req) => `verify:${normalizeEmail(req.body?.email) || byIp(req)}`,
+    }),
+
     twoFactorVerify: makeLimiter(limits.twoFactorVerify, {
       message: 'Too many code attempts from this network. Please try again later.',
       keyGenerator: byIp,
@@ -60,6 +74,11 @@ function createRateLimiters(overrides = {}) {
     twoFactorManage: makeLimiter(limits.twoFactorManage, {
       message: 'Too many two factor requests. Please try again later.',
       keyGenerator: (req) => `admin:${req.user?.id || byIp(req)}`,
+    }),
+
+    track: makeLimiter(limits.track, {
+      message: 'Too many tracking requests.',
+      keyGenerator: byIp,
     }),
   };
 }

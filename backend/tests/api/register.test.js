@@ -24,6 +24,13 @@ describe('POST /api/auth/register', () => {
     expect(stored.password).not.toContain(valid.password);
   });
 
+  test('rejects an email whose domain cannot receive mail', async () => {
+    const { app } = buildApp({ emailDomainExists: async () => false });
+    const res = await register(app, valid).expect(400);
+    expect(res.body.message).toMatch(/domain does not exist/);
+    expect(await Admin.countDocuments()).toBe(0);
+  });
+
   test('does not log the person in (no session or refresh cookie)', async () => {
     const { app } = buildApp();
     const res = await register(app, valid).expect(201);

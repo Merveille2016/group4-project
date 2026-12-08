@@ -5,6 +5,7 @@ const { MongoStore } = require('connect-mongo');
 const config = require('./config');
 const { createApp } = require('./app');
 const { pendingMigrations } = require('./migrations/runner');
+const { startDailyStats } = require('./services/dailyStats');
 
 async function main() {
   await mongoose.connect(process.env.MONGO_URI);
@@ -27,6 +28,8 @@ async function main() {
   });
 
   console.log(`✅ CORS CONFIGURED: Only allowing ${config.clientUrls.join(', ')}`);
+
+  startDailyStats();
 
   const PORT = process.env.PORT || 5000;
   app.listen(PORT, () => {

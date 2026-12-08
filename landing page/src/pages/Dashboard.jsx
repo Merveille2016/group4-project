@@ -2,18 +2,19 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { AuthError, dashboardRequest } from '../api'
 import DeleteAccount from '../components/DeleteAccount'
+import FunnelPanel from '../components/FunnelPanel'
+import InsightsChat from '../components/InsightsChat'
 import TwoFactorSettings from '../components/TwoFactorSettings'
-import SchoolManager from '../components/SchoolManager'
-import { useUniversities } from '../universities/UniversitiesContext'
+import universities from '../data/universities'
 import programmes from '../data/programmes'
 import './Dashboard.css'
 import { firstName } from '../utils/name'
 
+const totalDepartments = universities.reduce((n, u) => n + u.departments.length, 0)
+const totalCourses = universities.reduce((n, u) => n + u.departments.reduce((m, d) => m + d.courses.length, 0), 0)
+
 function Dashboard() {
   const { user, logout, backupCodesLeft } = useAuth()
-  const { universities } = useUniversities()
-  const totalDepartments = universities.reduce((n, u) => n + u.departments.length, 0)
-  const totalCourses = universities.reduce((n, u) => n + u.departments.reduce((m, d) => m + d.courses.length, 0), 0)
   const [status, setStatus] = useState({ loading: true, error: '', message: '' })
 
   useEffect(() => {
@@ -84,7 +85,9 @@ function Dashboard() {
           </section>
         </div>
 
-        <SchoolManager />
+        <FunnelPanel />
+
+        <InsightsChat />
 
         <TwoFactorSettings />
 

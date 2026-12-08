@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// No leading, trailing or double dots, domain labels can't start or end with a hyphen, TLD of 2+ letters
+const EMAIL_PATTERN = /^(?!\.)(?!.*\.\.)[a-z0-9._%+'-]+(?<!\.)@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
 
 const adminSchema = new mongoose.Schema({
   // Not required here because older accounts have no name
@@ -16,6 +17,8 @@ const adminSchema = new mongoose.Schema({
   // argon2id, or bcrypt for old accounts until their next login
   password: { type: String, required: true, select: false },
   role: { type: String, enum: ['admin'], default: 'admin' },
+  // False until the link sent at sign up is opened
+  emailVerified: { type: Boolean, default: false },
 
   // Bumped on login, logout and password reset to end older sessions
   tokenVersion: { type: Number, default: 0 },

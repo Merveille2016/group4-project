@@ -417,9 +417,26 @@
   font: 15px ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-/* School management */
+/* Grid items grow to fit their content, which would let the chip row widen the page */
+.insights-chat {
+  min-width: 0;
+}
 
-.sr-only {
+.insights-chat .panel-heading h2 {
+  margin-bottom: 14px;
+}
+
+.period-select select {
+  min-height: 34px;
+  padding: 0 10px;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: 14px Inter, sans-serif;
+}
+
+.visually-hidden {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -428,204 +445,131 @@
   white-space: nowrap;
 }
 
-.manage-actions {
+.chat-log {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
-}
-
-.manage-search {
-  width: 100%;
-  max-width: 360px;
-  min-height: 40px;
-  margin-bottom: 12px;
-  padding: 0 12px;
-  border: 1px solid #d8e0ea;
-  border-radius: 8px;
-  outline: none;
-  font: 14px Inter, sans-serif;
-}
-
-.manage-search:focus,
-.school-field input:focus,
-.school-field textarea:focus {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px #3b82f626;
-}
-
-.manage-notice {
-  margin: 0 0 12px;
-  font-size: 14px;
-}
-
-.manage-notice.ok {
-  color: #079669;
-}
-
-.panel .dashboard-notice {
-  margin-bottom: 12px;
-}
-
-.panel .link-button {
-  padding: 0;
-  color: var(--blue);
-  background: none;
-  border: 0;
-  cursor: pointer;
-  font: 600 14px Inter, sans-serif;
-}
-
-.panel .link-button.danger {
-  color: #b42318;
-}
-
-.row-actions {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.row-actions > button + button {
-  margin-left: 8px;
-}
-
-.confirm-delete {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  color: #b42318;
-  font-weight: 600;
-}
-
-.cancel-button.small,
-.danger-button.small,
-.danger-outline.small {
-  padding: 6px 12px;
-  font-size: 13px;
-}
-
-.danger-outline {
-  color: #b42318;
-  background: #fff;
-  border: 1px solid #fecdca;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.danger-outline:hover:not(:disabled) {
-  background: #fef3f2;
-}
-
-.row-actions button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.school-table td.muted {
-  padding: 20px 12px;
-  text-align: center;
-}
-
-.school-form {
-  display: grid;
-  gap: 18px;
-}
-
-.school-form h3 {
-  margin: 0;
-  font-family: Poppins, sans-serif;
-  font-size: 18px;
-}
-
-.school-form fieldset {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-
-.school-form legend {
-  margin-bottom: 10px;
-  color: var(--navy);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.school-form-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px 18px;
-}
-
-.school-field {
-  display: grid;
-  gap: 6px;
-  align-content: start;
-}
-
-.school-field label {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.school-field label small {
-  color: var(--muted);
-  font-weight: 400;
-}
-
-.school-field .required {
-  color: #b42318;
-}
-
-.school-field > small {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.school-field input,
-.school-field textarea {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid #d8e0ea;
-  border-radius: 8px;
-  outline: none;
-  font: 14px Inter, sans-serif;
-}
-
-.school-field textarea {
-  resize: vertical;
-  line-height: 1.5;
-}
-
-.dept-list {
-  display: grid;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.dept-row {
-  display: grid;
+  flex-direction: column;
   gap: 10px;
-  padding: 14px;
+  height: 340px;
+  padding: 16px;
+  overflow-y: auto;
   background: var(--light);
   border-radius: 10px;
 }
 
-.dept-row .link-button {
-  justify-self: start;
+.chat-message {
+  max-width: 85%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.chat-message p {
+  margin: 0;
+}
+
+.chat-message p + p {
+  margin-top: 6px;
+}
+
+.chat-message.bot {
+  align-self: flex-start;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-bottom-left-radius: 4px;
+}
+
+.chat-message.you {
+  align-self: flex-end;
+  color: #fff;
+  background: var(--navy);
+  border-bottom-right-radius: 4px;
+}
+
+.chat-message.error {
+  color: #b42318;
+  border-color: #fecdca;
+}
+
+.chat-message.pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.chat-message .spinner {
+  border-color: #64748b40;
+  border-top-color: var(--navy);
+}
+
+.chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.chat-suggestions button {
+  padding: 7px 12px;
+  color: var(--navy);
+  background: var(--blue-soft);
+  border: 1px solid #d6e4ff;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.chat-suggestions button:hover:not(:disabled) {
+  background: #dce8ff;
+}
+
+.chat-suggestions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.chat-form {
+  display: flex;
+  gap: 10px;
+}
+
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid #d8e0ea;
+  border-radius: 8px;
+  outline: none;
+  font: 15px Inter, sans-serif;
+}
+
+.chat-form input:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px #3b82f626;
 }
 
 @media (max-width: 800px) {
-  .school-form-grid {
-    grid-template-columns: 1fr;
+  .chat-log {
+    height: 300px;
+    padding: 12px;
   }
 
-  .panel-heading {
-    flex-wrap: wrap;
+  .chat-message {
+    max-width: 95%;
+  }
+
+  /* One swipeable row instead of a tall stack of chips */
+  .chat-suggestions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .chat-suggestions button {
+    flex-shrink: 0;
   }
 }

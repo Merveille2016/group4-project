@@ -6,6 +6,7 @@ const Admin = require('../models/Admin');
 const RefreshToken = require('../models/RefreshToken');
 const PasswordResetToken = require('../models/PasswordResetToken');
 const PreAuthToken = require('../models/PreAuthToken');
+const EmailVerificationToken = require('../models/EmailVerificationToken');
 const { hashPassword } = require('../services/password');
 const config = require('../config');
 
@@ -15,7 +16,7 @@ async function connectTestDb() {
   if (!process.env.TEST_MONGO_URI) throw new Error('TEST_MONGO_URI not set; is tests/globalSetup.js running?');
   const dbName = `uniguide_test_${crypto.randomBytes(4).toString('hex')}`;
   await mongoose.connect(process.env.TEST_MONGO_URI, { dbName });
-  await Promise.all([Admin.init(), RefreshToken.init(), PasswordResetToken.init(), PreAuthToken.init()]);
+  await Promise.all([Admin.init(), RefreshToken.init(), PasswordResetToken.init(), PreAuthToken.init(), EmailVerificationToken.init()]);
 }
 
 function assertTestDb() {
@@ -41,9 +42,10 @@ async function disconnectTestDb() {
   await mongoose.disconnect();
 }
 
-function buildApp({ rateLimits } = {}) {
-  const mailer = { sendPasswordReset: jest.fn().mockResolvedValue() };
-  const app = createApp({ mailer, rateLimits });
+// Tests skip the real DNS lookup unless they pass their own check
+function buildApp({ rateLimits, emailDomainExists = async () => true } = {}) {
+  const mailer = { sendPasswordReset: jest.fn().mockResolvedValue(), sendEmailVerification: jest.fn().mockResolvedValue() };
+  const app = createApp({ mailer, rateLimits, emailDomainExists });
   return { app, mailer, agent: request.agent(app) };
 }
 
@@ -51,6 +53,7 @@ async function createAdmin({ password = DEFAULT_PASSWORD, ...fields } = {}) {
   return Admin.create({
     name: 'Test Admin',
     email: 'admin@uniguide.cm',
+    emailVerified: true,
     password: await hashPassword(password),
     ...fields,
   });

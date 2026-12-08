@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { useUniversities } from '../universities/UniversitiesContext'
 import programmes, { offersField, schoolsFor, searchUniversities } from '../data/programmes'
 import UniversityCard from '../components/UniversityCard'
 import { GraduationCap, SearchIcon } from '../components/Icons'
+import { track } from '../tracking/tracker'
 
 const PREVIEW_COUNT = 6
 
@@ -37,6 +38,7 @@ function Home() {
   const [draft, setDraft] = useState(query)
   const [lastQuery, setLastQuery] = useState(query)
   const [showAll, setShowAll] = useState(false)
+  const lastSearch = useRef('')
 
   // Keep the input in sync when the query changes from a link (footer, popular searches)
   if (query !== lastQuery) {
@@ -79,6 +81,15 @@ function Home() {
 
   const filtering = query || field || region !== 'all'
   const visible = filtering || showAll ? results : results.slice(0, PREVIEW_COUNT)
+
+  // Searches with no results point at schools or words people can't find
+  useEffect(() => {
+    const key = filtering ? `${query}|${fieldId}|${region}` : ''
+    if (key === lastSearch.current) return
+    lastSearch.current = key
+    if (!filtering) return
+    track('search', { query, field: fieldId, region, results: results.length })
+  }, [filtering, query, fieldId, region, results.length])
 
   return (
     <main>

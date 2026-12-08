@@ -40,6 +40,17 @@ module.exports = {
     minutes: num(process.env.PASSWORD_RESET_MINUTES, 30),
   },
 
+  emailVerification: {
+    hours: num(process.env.EMAIL_VERIFICATION_HOURS, 24),
+  },
+
+  tracking: {
+    retentionDays: num(process.env.TRACKING_RETENTION_DAYS, 90),
+    maxBatch: 50,
+    // Days and hours in the reports are counted in this time zone
+    timeZone: process.env.TRACKING_TIME_ZONE || 'Africa/Douala',
+  },
+
   password: {
     minLength: 8,
     maxLength: 128,
@@ -71,8 +82,13 @@ module.exports = {
     forgotPassword: { windowMinutes: 15, max: 5 },
     forgotPasswordPerEmail: { windowMinutes: 60, max: 3 },
     resetPassword: { windowMinutes: 15, max: 10 },
+    verifyEmail: { windowMinutes: 15, max: 20 },
+    resendVerification: { windowMinutes: 15, max: 5 },
+    resendVerificationPerEmail: { windowMinutes: 60, max: 3 },
     twoFactorVerify: { windowMinutes: 15, max: 10 },
     twoFactorManage: { windowMinutes: 15, max: 20 },
+    // Many students can share one network, so this is kept roomy
+    track: { windowMinutes: 1, max: 120 },
   },
 
   smtp: {

@@ -82,7 +82,7 @@ describe('POST /api/auth/login', () => {
   test('upgrades a legacy bcrypt hash to argon2id on successful login', async () => {
     const { app } = buildApp();
     await Admin.collection.insertOne({
-      email: 'legacy@uniguide.cm', password: await bcrypt.hash('old-password', 4), role: 'admin', tokenVersion: 0,
+      email: 'legacy@uniguide.cm', password: await bcrypt.hash('old-password', 4), role: 'admin', tokenVersion: 0, emailVerified: true,
     });
 
     await login(app, 'legacy@uniguide.cm', 'old-password').expect(200);
@@ -95,7 +95,7 @@ describe('POST /api/auth/login', () => {
   test('an account with no name (created before names existed) can still log in', async () => {
     const { app } = buildApp();
     await Admin.collection.insertOne({
-      email: 'noname@uniguide.cm', password: await bcrypt.hash('old-password', 4), role: 'admin',
+      email: 'noname@uniguide.cm', password: await bcrypt.hash('old-password', 4), role: 'admin', emailVerified: true,
     });
     const res = await login(app, 'noname@uniguide.cm', 'old-password').expect(200);
     expect(res.body.admin.name).toBeNull();
