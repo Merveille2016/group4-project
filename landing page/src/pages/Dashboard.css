@@ -1236,3 +1236,212 @@
   display: flex;
   gap: 8px;
 }
+
+/* Dashboard frame: a fixed menu down the left, one activity on the right */
+/* The bottom padding lets the last button scroll clear of the consent banner */
+.admin-shell {
+  min-height: calc(100vh - var(--nav-height));
+  padding: 28px 32px 160px calc(250px + 32px);
+  background: var(--light);
+}
+
+/* Stays put while the page scrolls, from under the top bar to the bottom of the screen */
+.admin-nav {
+  position: fixed;
+  top: var(--nav-height);
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  width: 250px;
+  padding: 24px 16px;
+  overflow-y: auto;
+  background: #fff;
+  border-right: 1px solid var(--border);
+}
+
+.admin-nav-title {
+  margin: 0 10px 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.admin-nav ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  color: #475569;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.admin-nav a:hover {
+  color: var(--navy);
+  background: var(--light);
+}
+
+.admin-nav a.active {
+  color: var(--navy);
+  background: var(--blue-soft);
+  font-weight: 600;
+}
+
+.admin-nav svg {
+  flex-shrink: 0;
+}
+
+.admin-nav .admin-nav-extra {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.admin-nav-extra a {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Inside the frame the pages drop their own full width bands */
+.admin-main .dashboard {
+  background: none;
+}
+
+.admin-main .dashboard-body {
+  margin-top: 0;
+  padding: 0;
+}
+
+/* Grid items grow to fit wide tables; this keeps them inside the column so the table scrolls instead */
+.admin-main .dashboard-body > * {
+  min-width: 0;
+}
+
+.admin-head {
+  margin-bottom: 20px;
+}
+
+.admin-head.with-before {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.admin-head h1 {
+  margin: 0 0 4px;
+  color: var(--navy);
+  font-family: Poppins, sans-serif;
+  font-size: clamp(24px, 3vw, 30px);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.admin-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.admin-head p strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.admin-head .avatar.large {
+  color: var(--navy);
+  background: var(--blue-soft);
+}
+
+/* The toolbars become plain rows under the header */
+.admin-main .insights-bar {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.admin-main .insights-bar:has(> :only-child) {
+  justify-content: flex-end;
+}
+
+/* Only shown on phones, where the dashboard itself is hidden */
+.admin-small-screen {
+  display: none;
+}
+
+@media (max-width: 1024px) {
+  .admin-shell {
+    padding: 24px 20px 160px calc(210px + 20px);
+  }
+
+  .admin-nav {
+    width: 210px;
+    padding: 20px 12px;
+  }
+}
+
+/* Phones: no dashboard, just a short note */
+@media (max-width: 767px) {
+  .admin-shell {
+    display: none;
+  }
+
+  .admin-small-screen {
+    display: block;
+    max-width: 480px;
+    margin: 40px 16px 64px;
+    padding: 28px 22px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+  }
+
+  .admin-small-screen h1 {
+    margin: 0 0 10px;
+    color: var(--navy);
+    font-family: Poppins, sans-serif;
+    font-size: 22px;
+  }
+
+  .admin-small-screen p {
+    margin: 0 0 20px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .admin-small-screen div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .admin-small-screen a {
+    color: var(--blue);
+    font-weight: 600;
+  }
+
+  .admin-small-screen .admin-small-screen-primary {
+    padding: 10px 18px;
+    color: #fff;
+    background: var(--navy);
+    border-radius: 8px;
+  }
+
+  /* Links to the dashboard are hidden too, since it would only show the note */
+  .nav-links a.nav-dashboard,
+  .panel-heading a.nav-dashboard {
+    display: none;
+  }
+}

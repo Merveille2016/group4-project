@@ -66,12 +66,12 @@ export function insightReportRequest(report, days) {
 
 // filter is "trouble" or "all"; a funnel id with stoppedAt or reached, or a
 // school, lists those visits instead
-export function visitsRequest({ days, filter, funnel, stoppedAt, reached, school, skip = 0 }) {
+export function visitsRequest({ days, filter, funnel, stoppedAt, reached, school, skip = 0, limit }) {
   const step = stoppedAt ? { stoppedAt } : { reached }
   let which = { filter }
   if (funnel) which = { funnel, ...step }
   else if (school) which = { school }
-  const query = new URLSearchParams({ days, skip, ...which })
+  const query = new URLSearchParams({ days, skip, ...(limit && { limit }), ...which })
   return request(`/api/admin/insights/visits?${query}`, { fallbackError: 'Could not load the visits.' })
 }
 
@@ -174,6 +174,11 @@ export function universitiesRequest() {
 }
 
 // Dashboard only: includes suspended schools, so it needs a login
+// Tiny, so every open page can ask often whether the school list changed
+export function universitiesVersionRequest() {
+  return request('/api/universities/version', { fallbackError: 'Could not check the schools.', refresh: false })
+}
+
 export function allUniversitiesRequest() {
   return request('/api/universities?includeSuspended=true', { fallbackError: 'Could not load the schools.' })
 }

@@ -4,6 +4,8 @@ import { useAuth } from '../auth/AuthContext'
 import { AuthError, insightReportRequest, visitsRequest } from '../api'
 import { PERIODS, clockTime, duration, initials, pageName, personName, plural, problemList } from '../utils/insights'
 import FunnelChart from '../components/FunnelChart'
+import Pagination from '../components/Pagination'
+import { AdminHead } from '../components/DashboardLayout'
 import { useUniversities } from '../universities/UniversitiesContext'
 import './Dashboard.css'
 import './Insights.css'
@@ -402,8 +404,8 @@ function BusiestCharts({ report }) {
   )
 }
 
-// Visits shown at first, and how many more each "Show more" adds
-const VISITS_STEP = 5
+// Visits on each page of the list
+const VISITS_PER_PAGE = 5
 
 function visitsQuery(days, filter) {
   if (filter.funnel) return { days, funnel: filter.funnel, stoppedAt: filter.stoppedAt, reached: filter.reached }
@@ -414,43 +416,33 @@ function visitsQuery(days, filter) {
 function VisitList({ days, filter, onFilter, listRef }) {
   const { logout } = useAuth()
   const key = JSON.stringify({ days, filter })
-  const [result, setResult] = useState({ key: null, data: null, error: '' })
-  // Later batches and how many are on screen, for the current list only
-  const [more, setMore] = useState({ key: null, extra: [], shown: VISITS_STEP, loading: false })
-  const loading = result.key !== key
+  // A new list starts on page 1
+  const [paging, setPaging] = useState({ key: null, page: 1 })
+  const page = paging.key === key ? paging.page : 1
+  const [result, setResult] = useState({ key: null, page: 0, data: null, error: '' })
+  const loading = result.key !== key || result.page !== page
 
   useEffect(() => {
     let cancelled = false
-    visitsRequest(visitsQuery(days, filter))
-      .then((data) => { if (!cancelled) setResult({ key, data, error: '' }) })
+    visitsRequest({ ...visitsQuery(days, filter), skip: (page - 1) * VISITS_PER_PAGE, limit: VISITS_PER_PAGE })
+      .then((data) => { if (!cancelled) setResult({ key, page, data, error: '' }) })
       .catch((err) => {
         if (cancelled) return
         if (err instanceof AuthError) logout('expired')
-        else setResult({ key, data: null, error: err.message })
+        else setResult({ key, page, data: null, error: err.message })
       })
     return () => { cancelled = true }
-  }, [key, days, filter, logout])
+  }, [key, page, days, filter, logout])
 
-  const data = loading ? null : result.data
-  const current = more.key === key ? more : { key, extra: [], shown: VISITS_STEP, loading: false }
-  const loaded = data ? [...data.visits, ...current.extra] : []
-  const visible = loaded.slice(0, current.shown)
+  // While the next page loads, the one on screen stays, faded
+  const data = result.key === key ? result.data : null
+  const visible = data ? data.visits : []
+  const pages = data ? Math.ceil(data.total / VISITS_PER_PAGE) : 1
+  const from = (result.page - 1) * VISITS_PER_PAGE + 1
 
-  // Shows the next few, fetching the next batch from the server once the loaded ones run out
-  async function showMore() {
-    const shown = current.shown + VISITS_STEP
-    if (shown <= loaded.length || loaded.length >= data.total) {
-      setMore({ ...current, shown })
-      return
-    }
-    setMore({ ...current, loading: true })
-    try {
-      const next = await visitsRequest({ ...visitsQuery(days, filter), skip: loaded.length })
-      setMore({ key, extra: [...current.extra, ...next.visits], shown, loading: false })
-    } catch (err) {
-      if (err instanceof AuthError) logout('expired')
-      else setMore({ ...current, loading: false })
-    }
+  function goToPage(n) {
+    setPaging({ key, page: n })
+    listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
   return (
     <section className="panel visits-panel" aria-labelledby="visits-title" ref={listRef}>
@@ -461,17 +453,17 @@ function VisitList({ days, filter, onFilter, listRef }) {
         {(filter.funnel || filter.school) && <button type="button" aria-pressed="true">{filter.label}</button>}
       </div>
 
-      {loading && <p className="funnel-empty" aria-busy="true">Loading visits...</p>}
+      {loading && !data && <p className="funnel-empty" aria-busy="true">Loading visits...</p>}
       {!loading && result.error && <p className="delete-error" role="alert">{result.error}</p>}
       {data && (data.visits.length === 0 ? (
         <p className="funnel-empty">{filter.kind === 'trouble' ? 'No visit had trouble in the chosen period.' : filter.school ? 'Nobody opened this school’s page in the chosen period.' : 'No visits in the chosen period.'}</p>
       ) : (
         <>
           <p className="funnel-summary">
-            {data.total > visible.length ? `The ${visible.length} newest of ${plural(data.total, 'visit')}.` : `${plural(data.total, 'visit')}.`}
+            {pages > 1 ? `Showing ${from} to ${from + visible.length - 1} of ${plural(data.total, 'visit')}, newest first.` : `${plural(data.total, 'visit')}.`}
             {' '}People who logged in are shown by name; everyone else stays anonymous.
           </p>
-          <ul className="visit-list">
+          <ul className={`visit-list${loading ? ' is-loading' : ''}`} aria-busy={loading}>
             {visible.map((v) => (
               <li key={v.sessionId}>
                 <Link to={`/dashboard/insights/visits/${v.sessionId}`} state={filter.school ? { highlight: `/universities/${filter.school}` } : undefined}>
@@ -499,11 +491,7 @@ function VisitList({ days, filter, onFilter, listRef }) {
               </li>
             ))}
           </ul>
-          {visible.length < data.total && (
-            <button type="button" className="visits-more" onClick={showMore} disabled={current.loading}>
-              {current.loading ? 'Loading...' : `Show more (${data.total - visible.length} left)`}
-            </button>
-          )}
+          <Pagination page={page} pages={pages} onPage={goToPage} label="Pages of visits" disabled={loading} />
         </>
       ))}
     </section>
@@ -558,15 +546,10 @@ function Insights() {
 
   return (
     <main className="dashboard">
-      <section className="dashboard-hero">
-        <p className="eyebrow light">Dashboard</p>
-        <h1>Visitor insights</h1>
-        <p className="dashboard-sub">How people move through the site, and where they give up.</p>
-      </section>
+      <AdminHead title="Visitor insights">How people move through the site, and where they give up.</AdminHead>
 
       <div className="dashboard-body">
         <div className="insights-bar">
-          <Link to="/dashboard">← Back to the dashboard</Link>
           <label className="period-select">
             <span className="visually-hidden">Period</span>
             <select value={days} onChange={(e) => changePeriod(Number(e.target.value))}>

@@ -47,7 +47,7 @@ function Account() {
         <section className="panel">
           <div className="panel-heading">
             <h2>Your details</h2>
-            {user.role === 'admin' && <Link to="/dashboard">Dashboard →</Link>}
+            {user.role === 'admin' && <Link className="nav-dashboard" to="/dashboard">Dashboard →</Link>}
           </div>
           <dl className="account-list">
             <div><dt>Name</dt><dd>{user.name || <span className="muted">Not set</span>}</dd></div>

@@ -5,6 +5,7 @@ import { AuthError, visitRequest } from '../api'
 import { clockTime, duration, initials, pageName, personName, plural } from '../utils/insights'
 import './Dashboard.css'
 import './Insights.css'
+import { AdminHead } from '../components/DashboardLayout'
 
 const CALLS = {
   '/api/auth/register': 'Submitted the sign up form',
@@ -117,16 +118,12 @@ function Visit() {
 
   return (
     <main className="dashboard">
-      <section className="dashboard-hero">
-        <p className="eyebrow light">Visitor insights</p>
-        <div className="visit-hero">
-          {visit && <span className={`avatar large${visit.person ? '' : ' anonymous'}`} aria-hidden="true">{initials(visit.person)}</span>}
-          <div>
-            <h1>{visit ? personName(visit.person, visit.visitorId) : 'One visit'}</h1>
-            {visit && <p className="dashboard-sub">{visit.person ? visit.person.email : 'Never logged in, so we don’t know who this was'}</p>}
-          </div>
-        </div>
-      </section>
+      <AdminHead
+        title={visit ? personName(visit.person, visit.visitorId) : 'One visit'}
+        before={visit && <span className={`avatar large${visit.person ? '' : ' anonymous'}`} aria-hidden="true">{initials(visit.person)}</span>}
+      >
+        {visit && (visit.person ? visit.person.email : 'Never logged in, so we don’t know who this was')}
+      </AdminHead>
 
       <div className="dashboard-body">
         <div className="insights-bar">

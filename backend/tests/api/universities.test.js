@@ -213,3 +213,25 @@ describe('004-universities migration', () => {
     expect(await University.countDocuments()).toBe(seed.length - 1);
   });
 });
+
+describe('GET /api/universities/version', () => {
+  test('changes whenever the list changes, and comes with the list', async () => {
+    const { app, agent } = await loggedInAgent();
+    const version = async () => (await request(app).get('/api/universities/version').expect(200)).body.version;
+
+    const start = await version();
+    expect((await request(app).get('/api/universities').expect(200)).body.version).toBe(start);
+
+    await agent.post('/api/universities').send(school()).expect(201);
+    const added = await version();
+    expect(added).not.toBe(start);
+    expect(await version()).toBe(added);
+
+    await agent.post(`/api/universities/${school().short.toLowerCase()}/suspend`).send({}).expect(200);
+    const suspended = await version();
+    expect(suspended).not.toBe(added);
+
+    await agent.delete(`/api/universities/${school().short.toLowerCase()}`).expect(200);
+    expect(await version()).not.toBe(suspended);
+  });
+});

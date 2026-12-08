@@ -126,6 +126,9 @@ describe('visits', () => {
     await agent.get('/api/admin/insights/visits?funnel=login&stoppedAt=9').expect(400);
     await agent.get('/api/admin/insights/visits?days=500').expect(400);
     await agent.get('/api/admin/insights/visits?skip=-1').expect(400);
+    await agent.get('/api/admin/insights/visits?limit=0').expect(400);
+    await agent.get('/api/admin/insights/visits?limit=51').expect(400);
+    await agent.get('/api/admin/insights/visits?limit=5').expect(200);
     await agent.get('/api/admin/insights/visits?school=../../x').expect(400);
     await agent.get('/api/admin/insights/visits?school=ictu').expect(200);
   });

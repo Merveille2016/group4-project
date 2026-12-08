@@ -12,6 +12,13 @@ const ACTIVE = { suspended: { $ne: true } };
 
 const isDuplicateKey = (err) => err?.code === 11000;
 
+// Changes whenever a school is added, edited, suspended or removed, so open
+// pages can check cheaply whether their list is out of date
+async function listVersion() {
+  const [stats] = await University.aggregate([{ $group: { _id: null, count: { $sum: 1 }, last: { $max: '$updatedAt' } } }]);
+  return stats ? `${stats.count}-${stats.last?.getTime() ?? 0}` : '0-0';
+}
+
 // ?includeSuspended=true is for the dashboard, so it needs an admin
 const wantsSuspended = (req) => req.query.includeSuspended === 'true';
 const protectIfSuspended = (req, res, next) => (wantsSuspended(req)
@@ -24,8 +31,13 @@ function createUniversitiesRouter() {
   // Public: the landing page reads the list from here
   router.get('/', protectIfSuspended, async (req, res) => {
     const filter = wantsSuspended(req) ? {} : ACTIVE;
-    const universities = await University.find(filter).sort({ createdAt: 1, _id: 1 });
-    res.json({ universities });
+    const [universities, version] = await Promise.all([University.find(filter).sort({ createdAt: 1, _id: 1 }), listVersion()]);
+    res.json({ universities, version });
+  });
+
+  // Asked every few seconds by every open page, so it only returns the version
+  router.get('/version', async (req, res) => {
+    res.json({ version: await listVersion() });
   });
 
   router.get('/:slug', protectIfSuspended, async (req, res) => {

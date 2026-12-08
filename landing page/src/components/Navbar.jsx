@@ -61,7 +61,7 @@ function Navbar() {
         {user?.role === 'admin' && (
           <Link
             to="/dashboard"
-            className={active === 'dashboard' ? 'active' : undefined}
+            className={`nav-dashboard${active === 'dashboard' ? ' active' : ''}`}
             aria-current={active === 'dashboard' ? 'page' : undefined}
             onClick={() => setMenuOpen(false)}
           >

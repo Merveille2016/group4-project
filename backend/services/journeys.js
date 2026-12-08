@@ -58,7 +58,7 @@ async function funnelFilter(range, funnelId, { stoppedAt, reached }) {
 // the people who stopped there, finished, or got that far.
 // skip lets the page load the next batch after the first one; school keeps
 // the visits that opened that school's page
-async function visits(range, { filter = 'trouble', funnel, stoppedAt, reached, school, skip = 0 } = {}) {
+async function visits(range, { filter = 'trouble', funnel, stoppedAt, reached, school, skip = 0, limit = LIST_LIMIT } = {}) {
   const match = insights.inRange(range);
   if (funnel) {
     const people = await funnelFilter(range, funnel, { stoppedAt, reached });
@@ -102,7 +102,7 @@ async function visits(range, { filter = 'trouble', funnel, stoppedAt, reached, s
     },
     ...(filter === 'trouble' && !funnel && !school ? [{ $match: { issues: { $gt: 0 } } }] : []),
     { $sort: { start: -1 } },
-    { $facet: { total: [{ $count: 'n' }], rows: [{ $skip: skip }, { $limit: LIST_LIMIT }] } },
+    { $facet: { total: [{ $count: 'n' }], rows: [{ $skip: skip }, { $limit: limit }] } },
   ]);
   const [{ total, rows: list }] = rows;
   const people = await peopleFor(list);

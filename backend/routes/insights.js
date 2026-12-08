@@ -65,8 +65,13 @@ function createInsightsRouter() {
     if (school !== undefined && !/^[a-z0-9-]{1,80}$/i.test(school)) return res.status(400).json({ message: 'Unknown school' });
     const skip = req.query.skip === undefined ? 0 : Number(req.query.skip);
     if (!Number.isInteger(skip) || skip < 0) return res.status(400).json({ message: 'skip must be a whole number' });
+    // One page of the list at a time
+    const limit = req.query.limit === undefined ? journeys.LIST_LIMIT : Number(req.query.limit);
+    if (!Number.isInteger(limit) || limit < 1 || limit > journeys.LIST_LIMIT) {
+      return res.status(400).json({ message: `limit must be a whole number from 1 to ${journeys.LIST_LIMIT}` });
+    }
     const result = await journeys.visits(insights.rangeFor(days), {
-      filter, funnel, stoppedAt: Number(req.query.stoppedAt), reached: Number(req.query.reached), school, skip,
+      filter, funnel, stoppedAt: Number(req.query.stoppedAt), reached: Number(req.query.reached), school, skip, limit,
     });
     if (!result) return res.status(400).json({ message: 'Unknown funnel step' });
     return res.json({ days, filter, ...result });

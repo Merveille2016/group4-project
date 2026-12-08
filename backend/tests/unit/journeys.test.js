@@ -95,6 +95,9 @@ test('skip moves on to the next batch of visits', async () => {
   const rest = await journeys.visits(range, { filter: 'all', skip: 2 });
   expect(rest.total).toBe(4);
   expect(rest.visits.map((v) => v.sessionId)).toEqual(all.visits.slice(2).map((v) => v.sessionId));
+  const page = await journeys.visits(range, { filter: 'all', skip: 1, limit: 2 });
+  expect(page.total).toBe(4);
+  expect(page.visits.map((v) => v.sessionId)).toEqual(all.visits.slice(1, 3).map((v) => v.sessionId));
 });
 
 test('lists the visits that opened a school page', async () => {

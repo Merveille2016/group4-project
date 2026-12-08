@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { AuthError, setRoleRequest, usersRequest } from '../api'
 import { initials, plural } from '../utils/insights'
+import Pagination from './Pagination'
 import '../pages/Insights.css'
+
+// Matches the number the server sends per page
+const PEOPLE_PER_PAGE = 10
 
 const joined = (date) => new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -11,13 +15,15 @@ function PeoplePanel() {
   const { logout } = useAuth()
   const [draft, setDraft] = useState('')
   const [search, setSearch] = useState('')
-  const [list, setList] = useState({ search: null, users: [], total: 0, error: '' })
-  const [loadingMore, setLoadingMore] = useState(false)
+  // A new search starts on page 1
+  const [paging, setPaging] = useState({ search: '', page: 1 })
+  const page = paging.search === search ? paging.page : 1
+  const [list, setList] = useState({ search: null, page: 0, users: [], total: 0, error: '' })
   // The row waiting for "Are you sure?", the row being saved, and the last message
   const [confirm, setConfirm] = useState(null)
   const [saving, setSaving] = useState(null)
   const [notice, setNotice] = useState({ text: '', bad: false })
-  const loading = list.search !== search
+  const loading = list.search !== search || list.page !== page
 
   // Search after a short pause in typing, not on every key
   useEffect(() => {
@@ -27,27 +33,20 @@ function PeoplePanel() {
 
   useEffect(() => {
     let cancelled = false
-    usersRequest({ search })
-      .then((data) => { if (!cancelled) setList({ search, users: data.users, total: data.total, error: '' }) })
+    usersRequest({ search, skip: (page - 1) * PEOPLE_PER_PAGE })
+      .then((data) => { if (!cancelled) setList({ search, page, users: data.users, total: data.total, error: '' }) })
       .catch((err) => {
         if (cancelled) return
         if (err instanceof AuthError) logout('expired')
-        else setList({ search, users: [], total: 0, error: err.message })
+        else setList({ search, page, users: [], total: 0, error: err.message })
       })
     return () => { cancelled = true }
-  }, [search, logout])
+  }, [search, page, logout])
 
-  async function showMore() {
-    setLoadingMore(true)
-    try {
-      const data = await usersRequest({ search, skip: list.users.length })
-      setList((current) => ({ ...current, users: [...current.users, ...data.users], total: data.total }))
-    } catch (err) {
-      if (err instanceof AuthError) logout('expired')
-    } finally {
-      setLoadingMore(false)
-    }
-  }
+  // While the next page loads, the one on screen stays, faded
+  const showing = list.search === search
+  const pages = Math.ceil(list.total / PEOPLE_PER_PAGE)
+  const from = (list.page - 1) * PEOPLE_PER_PAGE + 1
 
   async function changeRole(person, role) {
     setConfirm(null)
@@ -79,16 +78,19 @@ function PeoplePanel() {
       </label>
 
       {notice.text && <p className={`people-notice${notice.bad ? ' bad' : ''}`} role={notice.bad ? 'alert' : 'status'}>{notice.text}</p>}
-      {loading && <p className="funnel-empty" aria-busy="true">Loading people...</p>}
+      {loading && !showing && <p className="funnel-empty" aria-busy="true">Loading people...</p>}
       {!loading && list.error && <p className="delete-error" role="alert">{list.error}</p>}
       {!loading && !list.error && list.users.length === 0 && (
         <p className="funnel-empty">{search ? `Nobody matches “${search}”.` : 'No accounts yet.'}</p>
       )}
 
-      {!loading && list.users.length > 0 && (
+      {showing && list.users.length > 0 && (
         <>
-          <p className="people-count">{search ? `${plural(list.total, 'match', 'matches')}` : plural(list.total, 'account')}</p>
-          <ul className="people-list">
+          <p className="people-count">
+            {pages > 1 && `Showing ${from} to ${from + list.users.length - 1} of `}
+            {search ? plural(list.total, 'match', 'matches') : plural(list.total, 'account')}
+          </p>
+          <ul className={`people-list${loading ? ' is-loading' : ''}`} aria-busy={loading}>
             {list.users.map((person) => {
               const next = person.role === 'admin' ? 'user' : 'admin'
               const locked = person.isYou && person.role === 'admin'
@@ -130,11 +132,7 @@ function PeoplePanel() {
               )
             })}
           </ul>
-          {list.users.length < list.total && (
-            <button type="button" className="visits-more" onClick={showMore} disabled={loadingMore}>
-              {loadingMore ? 'Loading...' : `Show more (${list.total - list.users.length} left)`}
-            </button>
-          )}
+          <Pagination page={page} pages={pages} onPage={(n) => setPaging({ search, page: n })} label="Pages of people" disabled={loading} />
         </>
       )}
     </section>

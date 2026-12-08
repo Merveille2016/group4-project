@@ -270,7 +270,7 @@ test('an admin can make someone else an admin from the dashboard', async ({ brow
   await signUp(admin, adminEmail)
   await request.post(`${API}/e2e/role`, { data: { email: adminEmail, role: 'admin' } })
   await logIn(admin, adminEmail)
-  await admin.goto('/dashboard')
+  await admin.goto('/dashboard/people')
 
   const people = admin.locator('.people-panel')
   await people.getByLabel('Search people').fill(adminEmail)
@@ -288,4 +288,50 @@ test('an admin can make someone else an admin from the dashboard', async ({ brow
   await expect(student.getByRole('heading', { name: /Welcome back/ })).toBeVisible()
   await studentContext.close()
   await adminContext.close()
+})
+
+test('on a phone the dashboard is replaced by a note', async ({ page, request }) => {
+  const email = newEmail()
+  await signUp(page, email)
+  await request.post(`${API}/e2e/role`, { data: { email, role: 'admin' } })
+  await logIn(page, email)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/dashboard')
+  await expect(page.getByRole('heading', { name: 'Open the dashboard on a computer' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Welcome back/ })).toBeHidden()
+  await page.getByRole('button', { name: 'Toggle navigation' }).click()
+  await expect(page.locator('nav').getByRole('link', { name: 'Dashboard' })).toBeHidden()
+
+  // A tablet still gets the dashboard
+  await page.setViewportSize({ width: 820, height: 1180 })
+  await expect(page.getByRole('heading', { name: /Welcome back/ })).toBeVisible()
+})
+
+test('after signing up there is nothing to fill in until the email is confirmed', async ({ page, request }) => {
+  const email = newEmail()
+  await page.goto('/signup')
+  await page.getByLabel('Full name').fill('Jane Doe')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await page.getByLabel('Confirm password').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Create account' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible()
+  await expect(page.getByText(email)).toBeVisible()
+  await expect(page.getByRole('textbox')).toHaveCount(0)
+  await expect(page.getByLabel('Password', { exact: true })).toHaveCount(0)
+
+  // A fresh link replaces the first one
+  await expect.poll(async () => (await (await request.get(`${API}/e2e/verify-link?email=${encodeURIComponent(email)}`)).json()).link).not.toBeNull()
+  const first = (await (await request.get(`${API}/e2e/verify-link?email=${encodeURIComponent(email)}`)).json()).link
+  await page.getByRole('button', { name: 'Resend the email' }).click()
+  await expect(page.getByRole('status').last()).toBeVisible()
+  await expect.poll(async () => (await (await request.get(`${API}/e2e/verify-link?email=${encodeURIComponent(email)}`)).json()).link).not.toBe(first)
+
+  const { link } = await (await request.get(`${API}/e2e/verify-link?email=${encodeURIComponent(email)}`)).json()
+  const verifyUrl = new URL(link)
+  await page.goto(verifyUrl.pathname + verifyUrl.search)
+  await expect(page.getByText('Your email is verified')).toBeVisible()
+  await expect(page.getByLabel('Email')).toBeVisible()
 })

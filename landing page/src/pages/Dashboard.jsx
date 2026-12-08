@@ -2,10 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AuthError, dashboardRequest } from '../api'
+import { AdminHead } from '../components/DashboardLayout'
 import FunnelPanel from '../components/FunnelPanel'
-import InsightsChat from '../components/InsightsChat'
-import PeoplePanel from '../components/PeoplePanel'
-import SchoolManager from '../components/SchoolManager'
 import { useUniversities } from '../universities/UniversitiesContext'
 import programmes from '../data/programmes'
 import './Dashboard.css'
@@ -44,11 +42,9 @@ function Dashboard() {
 
   return (
     <main className="dashboard">
-      <section className="dashboard-hero">
-        <p className="eyebrow light">Dashboard</p>
-        <h1>Welcome back{user.name ? `, ${firstName(user.name)}` : ''}!</h1>
-        <p className="dashboard-sub">Logged in as <strong>{user.email}</strong></p>
-      </section>
+      <AdminHead title={`Welcome back${user.name ? `, ${firstName(user.name)}` : ''}!`}>
+        Logged in as <strong>{user.email}</strong>. Pick an activity from the menu.
+      </AdminHead>
 
       <div className="dashboard-body">
         <div className="dashboard-grid">
@@ -83,13 +79,7 @@ function Dashboard() {
           </section>
         </div>
 
-        <SchoolManager />
-
         <FunnelPanel />
-
-        <InsightsChat />
-
-        <PeoplePanel />
       </div>
     </main>
   )
