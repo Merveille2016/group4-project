@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { duration, plural, reachedFilter, stoppedFilter } from '../utils/insights'
+import InfoTip, { TipExample } from './InfoTip'
 import '../pages/Insights.css'
 
 const FINISHED = '#008300'
@@ -116,7 +117,13 @@ function FunnelChart({ funnels, onShow, action }) {
   return (
     <section className="panel funnel-panel" aria-labelledby="funnel-title">
       <div className="panel-heading">
-        <h2 id="funnel-title">Who made it through</h2>
+        <h2 id="funnel-title">
+          Who made it through
+          <InfoTip title="Who made it through">
+            The steps of a flow, in order. The % is how many from the step before made this one; “later” is the typical time between them. Every slice of the ring is where people ended up.
+            <TipExample>10 opened login, 8 submitted = 80%</TipExample>
+          </InfoTip>
+        </h2>
         {action}
       </div>
       <div className="funnel-picker" role="group" aria-label="Flow">

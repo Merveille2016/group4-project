@@ -371,7 +371,7 @@
 }
 
 .rank-list.features .rank-row {
-  grid-template-columns: 1fr 80px 90px 110px 120px;
+  grid-template-columns: 1fr 84px 70px 84px 120px 136px;
 }
 
 .rank-row > span:not(.rank-bar, .rank-name) {

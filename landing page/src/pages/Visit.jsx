@@ -6,6 +6,7 @@ import { clockTime, duration, initials, pageName, personName, plural } from '../
 import './Dashboard.css'
 import './Insights.css'
 import { AdminHead } from '../components/DashboardLayout'
+import InfoTip from '../components/InfoTip'
 
 const CALLS = {
   '/api/auth/register': 'Submitted the sign up form',
@@ -142,9 +143,18 @@ function Visit() {
           <>
             <div className="visit-stats">
               <div><span>When</span><strong>{clockTime(visit.events[0].ts)}</strong></div>
-              <div><span>How long</span><strong>{duration(end - start)}</strong></div>
-              <div><span>Pages</span><strong>{pages}</strong></div>
-              <div className={problems > 0 ? 'bad' : undefined}><span>Problems</span><strong>{problems}</strong></div>
+              <div>
+                <span>How long<InfoTip title="How long">From the first to the last thing they did in this visit, including reading time between pages.</InfoTip></span>
+                <strong>{duration(end - start)}</strong>
+              </div>
+              <div>
+                <span>Pages<InfoTip title="Pages">Pages opened in this visit. Coming back to the same tab is not counted again.</InfoTip></span>
+                <strong>{pages}</strong>
+              </div>
+              <div className={problems > 0 ? 'bad' : undefined}>
+                <span>Problems<InfoTip title="Problems">Steps marked in red below: failed submits, form errors, clicks that did nothing, page errors and searches with no results.</InfoTip></span>
+                <strong>{problems}</strong>
+              </div>
             </div>
 
             <section className="panel" aria-labelledby="timeline-title">

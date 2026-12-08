@@ -343,6 +343,13 @@ test('the dashboard explains how its numbers are calculated', async ({ page, req
   await logIn(page, email)
 
   await page.goto('/dashboard/insights')
+  // Every calculated number has a "?" that explains it
+  const tip = page.getByRole('button', { name: 'How who made it through is worked out' })
+  await tip.hover()
+  await expect(page.getByRole('tooltip')).toContainText('how many from the step before made this one')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+
   await page.getByRole('link', { name: 'How are these numbers calculated?' }).click()
   await expect(page).toHaveURL(/\/dashboard\/guide$/)
   await expect(page.getByRole('heading', { name: 'How the numbers work', level: 1 })).toBeVisible()

@@ -1539,3 +1539,72 @@
     gap: 4px;
   }
 }
+
+/* The "?" next to a number, and the small card it opens */
+.info-tip {
+  display: inline-flex;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.info-tip > button {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  place-items: center;
+  color: var(--muted);
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 50%;
+  cursor: help;
+  font: 700 10px Inter, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.info-tip > button:hover,
+.info-tip > button:focus-visible {
+  color: #fff;
+  background: var(--navy);
+  border-color: var(--navy);
+  outline: none;
+}
+
+.info-tip .info-tip-card {
+  position: fixed;
+  z-index: 60;
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  color: #334155;
+  text-align: left;
+  white-space: normal;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 16px 40px #0f172a29;
+  font: 400 13px/1.5 Inter, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  overflow-wrap: normal;
+}
+
+.info-tip .info-tip-card strong {
+  font-family: Inter, sans-serif;
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.info-tip .info-tip-example {
+  display: block;
+  padding: 6px 8px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #1e293b;
+  background: var(--blue-soft);
+  border-radius: 6px;
+  font-size: 12px;
+}

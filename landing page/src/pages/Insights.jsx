@@ -6,17 +6,18 @@ import { PERIODS, clockTime, duration, initials, pageName, personName, plural, p
 import FunnelChart from '../components/FunnelChart'
 import Pagination from '../components/Pagination'
 import TimeSpent from '../components/TimeSpent'
+import InfoTip, { TipExample } from '../components/InfoTip'
 import { AdminHead } from '../components/DashboardLayout'
 import { useUniversities } from '../universities/UniversitiesContext'
 import './Dashboard.css'
 import './Insights.css'
 
 // With nothing to time yet, the card says why instead of showing a number
-function TimingCard({ title, timing, empty, children }) {
+function TimingCard({ title, tip, timing, empty, children }) {
   const measured = timing.count > 0
   return (
     <div className={`timing-card${measured ? '' : ' empty'}`}>
-      <h3>{title}</h3>
+      <h3>{title}{tip}</h3>
       {measured ? (
         <>
           <strong>{duration(timing.medianMs)}</strong>
@@ -48,6 +49,12 @@ function SignupTiming({ report }) {
       <div className="timing-grid">
         <TimingCard
           title="Filling in the form"
+          tip={(
+            <InfoTip title="Filling in the form">
+              From first opening the sign up page to the account being created, in the same browser. Median is the typical time; 9 in 10 finished within the second time.
+              <TipExample>Opened at 10:00:00, account at 10:00:45 = 45s</TipExample>
+            </InfoTip>
+          )}
           timing={form}
           empty={form.opened > 0 ? 'Nobody finished the form while being tracked in this period.' : 'Nobody opened the sign up page while being tracked in this period.'}
         >
@@ -55,6 +62,12 @@ function SignupTiming({ report }) {
         </TimingCard>
         <TimingCard
           title="Opening the email link"
+          tip={(
+            <InfoTip title="Opening the email link">
+              From the account being created to the link in the email being opened, in the same browser.
+              <TipExample>Account at 10:01, link opened at 10:04 = 3m</TipExample>
+            </InfoTip>
+          )}
           timing={emailLink}
           empty="Nobody opened their link in the same browser they signed up in, while being tracked."
         >
@@ -62,6 +75,12 @@ function SignupTiming({ report }) {
         </TimingCard>
         <TimingCard
           title="Account to dashboard"
+          tip={(
+            <InfoTip title="Account to dashboard">
+              From the account being created to that person first opening the dashboard, on any device where they allowed tracking.
+              <TipExample>Account at 10:01, dashboard at 10:06 = 5m</TipExample>
+            </InfoTip>
+          )}
           timing={dashboard}
           empty={dashboard.accounts > 0 ? 'None of the new accounts has opened the dashboard while being tracked.' : 'No accounts were created in this period.'}
         >
@@ -99,10 +118,33 @@ function FormFields({ forms }) {
               <thead>
                 <tr>
                   <th>Field</th>
-                  <th>Stopped here</th>
-                  <th>Errors</th>
-                  <th>Time in it</th>
-                  <th>Corrections</th>
+                  <th>
+                    Stopped here
+                    <InfoTip title="Stopped here">
+                      Visits where this was the last field used and the form was never sent successfully afterwards.
+                      <TipExample>Left at Confirm password and closed the page = 1</TipExample>
+                    </InfoTip>
+                  </th>
+                  <th>
+                    Errors
+                    <InfoTip title="Errors">
+                      Error messages shown for this field, like Passwords do not match, counted each time they appeared.
+                    </InfoTip>
+                  </th>
+                  <th>
+                    Time in it
+                    <InfoTip title="Time in it">
+                      The typical time someone spent in the field each time they used it. What they typed is never recorded.
+                      <TipExample>Times of 3s, 5s and 20s: typical = 5s</TipExample>
+                    </InfoTip>
+                  </th>
+                  <th>
+                    Corrections
+                    <InfoTip title="Corrections">
+                      How many times characters were deleted in the field, by everyone.
+                      <TipExample>Deleted 3 letters to fix a typo = 3</TipExample>
+                    </InfoTip>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -191,12 +233,51 @@ function SchoolVisitors({ report: pageReport, onShow }) {
         <div className={`rank-list${long ? ' long' : ''}`} role="table" aria-label="Visitors per school">
           <div className="rank-row rank-head" role="row">
             <span role="columnheader">School</span>
-            {!long && <span role="columnheader">Visitors</span>}
-            <span role="columnheader">Views</span>
-            <span role="columnheader">Days visited</span>
-            <span role="columnheader">Avg per day</span>
-            {!long && <span role="columnheader">Time per visit</span>}
-            {!long && <span role="columnheader">Time per visitor</span>}
+            {!long && (
+              <span role="columnheader">
+                Visitors
+                <InfoTip title="Visitors">Different people who opened this school’s page.</InfoTip>
+              </span>
+            )}
+            <span role="columnheader">
+              Views
+              <InfoTip title="Views">
+                Every time the page was opened, by anyone.
+                <TipExample>Paul opened it 3 times = 3 views</TipExample>
+              </InfoTip>
+            </span>
+            <span role="columnheader">
+              Days visited
+              <InfoTip title="Days visited">
+                The days each person came, added up. Several visits by one person on the same day count once.
+                <TipExample>Amina Mon and Tue + Paul Mon = 3</TipExample>
+              </InfoTip>
+            </span>
+            <span role="columnheader">
+              Avg per day
+              <InfoTip title="Avg per day">
+                Days visited ÷ the days in the period, including days nobody came.
+                <TipExample>3 ÷ 7 days = 0.4</TipExample>
+              </InfoTip>
+            </span>
+            {!long && (
+              <span role="columnheader">
+                Time per visit
+                <InfoTip title="Time per visit">
+                  The typical time spent on this school’s page in one visit.
+                  <TipExample>Visits of 20s, 40s and 3m: typical = 40s</TipExample>
+                </InfoTip>
+              </span>
+            )}
+            {!long && (
+              <span role="columnheader">
+                Time per visitor
+                <InfoTip title="Time per visitor">
+                  All the time spent on this school’s page ÷ the visitors.
+                  <TipExample>4m ÷ 2 visitors = 2m</TipExample>
+                </InfoTip>
+              </span>
+            )}
           </div>
           {schools.map((s) => {
             const school = findUniversity(s.slug)
@@ -264,14 +345,14 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 // One column per item. Hovering, focusing or tapping a column shows its numbers
 // in the line above, which works the same with a mouse, a keyboard or a finger.
-function ColumnChart({ title, items, ticks, tall = false }) {
+function ColumnChart({ title, tip, items, ticks, tall = false }) {
   const [active, setActive] = useState(null)
   const max = Math.max(1, ...items.map((i) => i.value))
   const shown = items[active] || items.reduce((best, i) => (i.value > best.value ? i : best), items[0])
 
   return (
     <figure className="column-chart">
-      <figcaption>{title}</figcaption>
+      <figcaption>{title}{tip}</figcaption>
       <p className="column-readout" aria-live="polite">{shown.detail}</p>
       <div className={`columns${tall ? ' tall' : ''}`} onMouseLeave={() => setActive(null)}>
         {items.map((item, i) => (
@@ -377,10 +458,31 @@ function BusiestCharts({ report }) {
         Times are in {report.timeZone} time.
         {report.fromSummaries && ' Built from daily summaries, which start on the first day anything was tracked.'}
       </p>
-      <ColumnChart title={names.chart} items={timeline} ticks={[0, Math.floor(last / 2), last]} tall />
+      <ColumnChart
+        title={names.chart}
+        tip={(
+          <InfoTip title={names.chart}>
+            Each visit counts once, on the day it started (Cameroon time). Over a month the bars are weeks, and in the 12 month view, months.
+            <TipExample>A visit from 23:50 Monday to 00:20 Tuesday counts on Monday</TipExample>
+          </InfoTip>
+        )}
+        items={timeline}
+        ticks={[0, Math.floor(last / 2), last]}
+        tall
+      />
       <div className="column-pair">
-        <ColumnChart title="By hour of the day" items={hours} ticks={[0, 6, 12, 18, 23]} />
-        <ColumnChart title="By day of the week" items={weekdays} ticks={[0, 1, 2, 3, 4, 5, 6]} />
+        <ColumnChart
+          title="By hour of the day"
+          tip={<InfoTip title="By hour of the day">Visits by the hour they started, added up over the whole period.</InfoTip>}
+          items={hours}
+          ticks={[0, 6, 12, 18, 23]}
+        />
+        <ColumnChart
+          title="By day of the week"
+          tip={<InfoTip title="By day of the week">Visits by the weekday they started, added up over the whole period.</InfoTip>}
+          items={weekdays}
+          ticks={[0, 1, 2, 3, 4, 5, 6]}
+        />
       </div>
       <details className="column-table">
         <summary>Show as a table</summary>
@@ -450,7 +552,12 @@ function VisitList({ days, filter, onFilter, listRef }) {
   }
   return (
     <section className="panel visits-panel" aria-labelledby="visits-title" ref={listRef}>
-      <h2 id="visits-title">Visits, one by one</h2>
+      <h2 id="visits-title">
+        Visits, one by one
+        <InfoTip title="Had trouble">
+          A visit with a failed submit, an error on a form, three fast clicks in one spot, a click that did nothing, a page error, or a search with no results.
+        </InfoTip>
+      </h2>
       <div className="funnel-picker" role="group" aria-label="Which visits">
         <button type="button" aria-pressed={filter.kind === 'trouble'} onClick={() => onFilter({ kind: 'trouble' })}>Had trouble</button>
         <button type="button" aria-pressed={filter.kind === 'all'} onClick={() => onFilter({ kind: 'all' })}>Everyone</button>

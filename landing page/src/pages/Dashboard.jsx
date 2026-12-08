@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext'
 import { AuthError, dashboardRequest } from '../api'
 import { AdminHead } from '../components/DashboardLayout'
 import FunnelPanel from '../components/FunnelPanel'
+import InfoTip from '../components/InfoTip'
 import { useUniversities } from '../universities/UniversitiesContext'
 import programmes from '../data/programmes'
 import './Dashboard.css'
@@ -71,10 +72,22 @@ function Dashboard() {
           <section className="panel">
             <h2>Directory at a glance</h2>
             <div className="stat-grid">
-              <div><strong>{universities.length}</strong><span>Schools</span></div>
-              <div><strong>{totalDepartments}</strong><span>Departments</span></div>
-              <div><strong>{totalCourses}</strong><span>Courses</span></div>
-              <div><strong>{programmes.length}</strong><span>Fields of study</span></div>
+              <div>
+                <strong>{universities.length}</strong>
+                <span>Schools<InfoTip title="Schools">Schools in the database that visitors can see. Suspended schools are left out.</InfoTip></span>
+              </div>
+              <div>
+                <strong>{totalDepartments}</strong>
+                <span>Departments<InfoTip title="Departments">All the departments of those schools, added up.</InfoTip></span>
+              </div>
+              <div>
+                <strong>{totalCourses}</strong>
+                <span>Courses<InfoTip title="Courses">All the courses in those departments, added up.</InfoTip></span>
+              </div>
+              <div>
+                <strong>{programmes.length}</strong>
+                <span>Fields of study<InfoTip title="Fields of study">A fixed list kept in the code, like Health Sciences or Engineering. A school counts for a field when its courses match the field’s keywords.</InfoTip></span>
+              </div>
             </div>
           </section>
         </div>
