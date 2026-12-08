@@ -48,6 +48,8 @@ describe('GET /api/admin/insights/:report', () => {
     expect(res.body).toMatchObject({ days: 365, bucket: 'month', fromSummaries: true });
     await agent.get('/api/admin/insights/busiest?days=367').expect(400);
     await agent.get('/api/admin/insights/funnels?days=365').expect(400);
+    const schools = await agent.get('/api/admin/insights/schools?days=365').expect(200);
+    expect(schools.body).toMatchObject({ days: 365, fromSummaries: true });
   });
 
   test('sections can be filtered by page', async () => {

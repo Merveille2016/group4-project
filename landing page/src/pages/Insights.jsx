@@ -8,12 +8,23 @@ import universities, { findUniversity } from '../data/universities'
 import './Dashboard.css'
 import './Insights.css'
 
-function TimingCard({ title, timing, children }) {
+// With nothing to time yet, the card says why instead of showing a number
+function TimingCard({ title, timing, empty, children }) {
+  const measured = timing.count > 0
   return (
-    <div className="timing-card">
+    <div className={`timing-card${measured ? '' : ' empty'}`}>
       <h3>{title}</h3>
-      <strong>{duration(timing.medianMs)}</strong>
-      <span>{timing.count > 0 ? `median · 9 in 10 within ${duration(timing.p90Ms)}` : 'Nobody yet'}</span>
+      {measured ? (
+        <>
+          <strong>{duration(timing.medianMs)}</strong>
+          <span>median · 9 in 10 within {duration(timing.p90Ms)}</span>
+        </>
+      ) : (
+        <>
+          <em>No data yet</em>
+          <span>{empty}</span>
+        </>
+      )}
       <p>{children}</p>
     </div>
   )
@@ -23,15 +34,34 @@ function SignupTiming({ report }) {
   const { form, emailLink, resends, dashboard } = report
   return (
     <section className="panel" aria-labelledby="signup-timing-title">
-      <h2 id="signup-timing-title">How long sign up takes</h2>
+      <div className="panel-heading">
+        <div>
+          <h2 id="signup-timing-title">How long sign up takes</h2>
+          <p className="panel-sub">
+            Times are measured only for visitors who allowed tracking. New accounts are counted for everyone.
+          </p>
+        </div>
+      </div>
       <div className="timing-grid">
-        <TimingCard title="Filling in the form" timing={form}>
-          {form.count} of {plural(form.opened, 'visitor')} who opened the sign up page finished it.
+        <TimingCard
+          title="Filling in the form"
+          timing={form}
+          empty={form.opened > 0 ? 'Nobody finished the form while being tracked in this period.' : 'Nobody opened the sign up page while being tracked in this period.'}
+        >
+          {form.opened > 0 && `${form.count} of ${plural(form.opened, 'visitor')} who opened the sign up page finished it.`}
         </TimingCard>
-        <TimingCard title="Opening the email link" timing={emailLink}>
-          Counted when the link opens in the same browser. People asked for the email again {plural(resends, 'time')}.
+        <TimingCard
+          title="Opening the email link"
+          timing={emailLink}
+          empty="Nobody opened their link in the same browser they signed up in, while being tracked."
+        >
+          People asked for the email again {plural(resends, 'time')}.
         </TimingCard>
-        <TimingCard title="Account to dashboard" timing={dashboard}>
+        <TimingCard
+          title="Account to dashboard"
+          timing={dashboard}
+          empty={dashboard.accounts > 0 ? 'None of the new accounts has opened the dashboard while being tracked.' : 'No accounts were created in this period.'}
+        >
           {dashboard.count} of {plural(dashboard.accounts, 'new account')} reached the dashboard.
         </TimingCard>
       </div>
@@ -95,53 +125,86 @@ function FormFields({ forms }) {
   )
 }
 
-function SchoolVisitors({ report }) {
-  const schools = report.schools.filter((s) => !s.notFound)
-  const missing = report.schools.filter((s) => s.notFound)
-  const max = Math.max(1, ...schools.map((s) => s.visitors))
+function SchoolVisitors({ report: pageReport }) {
+  const { logout } = useAuth()
+  const [yearly, setYearly] = useState(false)
+  const [year, setYear] = useState({ report: null, error: '' })
+
+  // The year view comes from the daily summaries; it is loaded once when first picked
+  useEffect(() => {
+    if (!yearly || year.report) return
+    let cancelled = false
+    insightReportRequest('schools', 365)
+      .then((report) => { if (!cancelled) setYear({ report, error: '' }) })
+      .catch((err) => {
+        if (cancelled) return
+        if (err instanceof AuthError) logout('expired')
+        else setYear({ report: null, error: err.message })
+      })
+    return () => { cancelled = true }
+  }, [yearly, year.report, logout])
+
+  const report = yearly ? year.report : pageReport
+  const schools = report ? report.schools.filter((s) => !s.notFound) : []
+  const missing = report ? report.schools.filter((s) => s.notFound) : []
+  const long = Boolean(report?.fromSummaries)
+  // Over a year unique visitors aren't kept, so the bars follow views there
+  const size = (s) => (long ? s.views : s.visitors)
+  const max = Math.max(1, ...schools.map(size))
   const seen = new Set(schools.map((s) => s.slug))
   const unvisited = universities.filter((u) => !seen.has(u.slug))
+
+  let summary = 'Loading the last 12 months...'
+  if (year.error && yearly) summary = year.error
+  else if (report && schools.length === 0) summary = 'Nobody opened a school page in this period.'
+  else if (report && long) summary = `${plural(schools.length, 'school')} opened in the last 12 months. “A day” is the average number of visitors per day; a person counts once per day they came.`
+  else if (report) summary = `${plural(report.visitors, 'visitor')} looked at ${plural(schools.length, 'school')}. Visitors are different people, views count every time a page was opened, and “a day” is the average number of visitors per day.`
 
   return (
     <section className="panel schools-panel" aria-labelledby="schools-title">
       <div className="panel-heading">
         <div>
           <h2 id="schools-title">Visitors per school</h2>
-          <p className="panel-sub">
-            {schools.length === 0
-              ? 'Nobody opened a school page in the chosen period.'
-              : `${plural(report.visitors, 'visitor')} looked at ${plural(schools.length, 'school')}. “A day” is the average number of visitors per day.`}
-          </p>
+          <p className="panel-sub">{summary}</p>
         </div>
+        <label className="period-select">
+          <span className="visually-hidden">Range for visitors per school</span>
+          <select value={yearly ? 'year' : 'page'} onChange={(e) => setYearly(e.target.value === 'year')}>
+            <option value="page">Same as the page</option>
+            <option value="year">Last 12 months</option>
+          </select>
+        </label>
       </div>
 
       {schools.length > 0 && (
-        <div className="rank-list" role="table" aria-label="Visitors per school">
+        <div className={`rank-list${long ? ' long' : ''}`} role="table" aria-label="Visitors per school">
           <div className="rank-row rank-head" role="row">
             <span role="columnheader">School</span>
-            <span role="columnheader">Visitors</span>
+            {!long && <span role="columnheader">Visitors</span>}
+            <span role="columnheader">Views</span>
             <span role="columnheader">A day</span>
-            <span role="columnheader">Per visit</span>
+            {!long && <span role="columnheader">Per visit</span>}
           </div>
           {schools.map((s) => {
             const school = findUniversity(s.slug)
             return (
-              <div className="rank-row" role="row" key={s.slug} title={`${s.views} views`}>
-                <span className="rank-bar" style={{ width: `${(s.visitors / max) * 100}%` }} aria-hidden="true" />
+              <div className="rank-row" role="row" key={s.slug}>
+                <span className="rank-bar" style={{ width: `${(size(s) / max) * 100}%` }} aria-hidden="true" />
                 <span role="cell" className="rank-name">
                   {school?.short || s.title || s.slug}
                   {school && <small>{school.city}</small>}
                 </span>
-                <span role="cell">{s.visitors}</span>
-                <span role="cell">{s.perDay}</span>
-                <span role="cell">{duration(s.medianMs)}</span>
+                {!long && <span role="cell">{s.visitors}</span>}
+                <span role="cell">{s.views}</span>
+                <span role="cell">{s.perDay === 0 && s.views > 0 ? '<0.1' : s.perDay}</span>
+                {!long && <span role="cell">{duration(s.medianMs)}</span>}
               </div>
             )
           })}
         </div>
       )}
 
-      {unvisited.length > 0 && (
+      {report && unvisited.length > 0 && (
         <div className="chip-group">
           <p>No visitors yet ({unvisited.length})</p>
           <ul className="chip-list">

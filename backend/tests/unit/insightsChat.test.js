@@ -59,6 +59,8 @@ test('duration reads like a person would say it', () => {
   expect(chat.duration(130000)).toBe('2m 10s');
   expect(chat.duration(120000)).toBe('2m');
   expect(chat.duration(3900000)).toBe('1h 5m');
+  expect(chat.duration((135 * 60 + 21) * 60000)).toBe('5d 15h');
+  expect(chat.duration(2 * 24 * 3600000)).toBe('2d');
   expect(chat.duration(null)).toBe('an unknown time');
 });
 

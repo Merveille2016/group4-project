@@ -176,6 +176,8 @@ export function startPage(path) {
   if (path === currentPath) return
   endField()
   endPage()
+  // Sent straight away, so the dashboard counts a page as soon as it is left
+  flush()
   previousPath = currentPath
   currentPath = path
   pageCounted = false

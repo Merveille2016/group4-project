@@ -22,8 +22,9 @@ const REPORTS = {
 
 const DEFAULT_DAYS = 7;
 const MAX_DAYS = 90;
-// The busiest report can also read the daily summaries, which go back further
+// These reports can also read the daily summaries, which go back further
 const MAX_HISTORY_DAYS = 366;
+const HISTORY = { busiest: dailyStats.history, schools: dailyStats.schoolHistory };
 
 function parseDays(value, max = MAX_DAYS) {
   if (value === undefined) return DEFAULT_DAYS;
@@ -75,13 +76,13 @@ function createInsightsRouter() {
   router.get('/:report', protect, async (req, res) => {
     if (!Object.hasOwn(REPORTS, req.params.report)) return res.status(404).json({ message: 'Unknown report' });
 
-    const max = req.params.report === 'busiest' ? MAX_HISTORY_DAYS : MAX_DAYS;
+    const max = Object.hasOwn(HISTORY, req.params.report) ? MAX_HISTORY_DAYS : MAX_DAYS;
     const days = parseDays(req.query.days, max);
     if (!days) return res.status(400).json({ message: `days must be a whole number from 1 to ${max}` });
 
     const range = insights.rangeFor(days);
-    if (req.params.report === 'busiest' && days > config.tracking.retentionDays) {
-      return res.json({ days, ...await dailyStats.history(range) });
+    if (Object.hasOwn(HISTORY, req.params.report) && days > config.tracking.retentionDays) {
+      return res.json({ days, ...await HISTORY[req.params.report](range) });
     }
     const page = typeof req.query.page === 'string' ? req.query.page : undefined;
     const report = await REPORTS[req.params.report](range, { page });

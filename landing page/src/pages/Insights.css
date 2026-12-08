@@ -68,6 +68,21 @@
   font-size: 13px;
 }
 
+.timing-card em {
+  color: var(--muted);
+  font: 600 18px Poppins, sans-serif;
+  font-style: normal;
+  line-height: 1.4;
+}
+
+.timing-card.empty span {
+  line-height: 1.5;
+}
+
+.timing-card p:empty {
+  display: none;
+}
+
 .timing-card p {
   margin: 8px 0 0;
   font-size: 13px;
@@ -342,13 +357,17 @@
 .rank-row {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 80px 70px 90px;
+  grid-template-columns: 1fr 80px 70px 70px 90px;
   gap: 12px;
   align-items: center;
   min-height: 38px;
   padding: 0 12px;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
+}
+
+.rank-list.long .rank-row {
+  grid-template-columns: 1fr 80px 70px;
 }
 
 .rank-row > span:not(.rank-bar, .rank-name) {
@@ -836,7 +855,7 @@
   }
 
   .rank-row {
-    grid-template-columns: 1fr 56px 44px 64px;
+    grid-template-columns: 1fr 48px 44px 40px 56px;
     gap: 8px;
     padding: 0 8px;
     font-size: 13px;
@@ -845,6 +864,10 @@
   .rank-name small {
     display: block;
     margin: 0;
+  }
+
+  .rank-list.long .rank-row {
+    grid-template-columns: 1fr 48px 44px;
   }
 
   .visit-stats {
