@@ -550,7 +550,9 @@ function Insights() {
 
   return (
     <main className="dashboard">
-      <AdminHead title="Visitor insights">How people move through the site, and where they give up.</AdminHead>
+      <AdminHead title="Visitor insights">
+        How people move through the site, and where they give up. <Link to="/dashboard/guide">How are these numbers calculated?</Link>
+      </AdminHead>
 
       <div className="dashboard-body">
         <div className="insights-bar">

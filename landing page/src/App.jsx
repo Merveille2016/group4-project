@@ -14,6 +14,7 @@ import VerifyEmail from './pages/VerifyEmail'
 import Dashboard from './pages/Dashboard'
 import DashboardLayout from './components/DashboardLayout'
 import { DashboardAsk, DashboardPeople, DashboardSchools } from './pages/DashboardSections'
+import DashboardGuide from './pages/DashboardGuide'
 import Account from './pages/Account'
 import Insights from './pages/Insights'
 import Visit from './pages/Visit'
@@ -47,6 +48,7 @@ function App() {
             <Route path="ask" element={<DashboardAsk />} />
             <Route path="schools" element={<DashboardSchools />} />
             <Route path="people" element={<DashboardPeople />} />
+            <Route path="guide" element={<DashboardGuide />} />
           </Route>
           <Route path="*" element={<University />} />
         </Routes>

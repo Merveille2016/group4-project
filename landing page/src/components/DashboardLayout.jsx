@@ -12,6 +12,7 @@ const SECTIONS = [
   { to: '/dashboard/ask', label: 'Ask about visitors', icon: icon('M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z') },
   { to: '/dashboard/schools', label: 'Schools', icon: icon('M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6') },
   { to: '/dashboard/people', label: 'People', icon: icon('M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM22 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8') },
+  { to: '/dashboard/guide', label: 'How the numbers work', icon: icon('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01') },
 ]
 
 // Every dashboard page sits next to the same menu, one activity per page

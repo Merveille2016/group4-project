@@ -335,3 +335,20 @@ test('after signing up there is nothing to fill in until the email is confirmed'
   await expect(page.getByText('Your email is verified')).toBeVisible()
   await expect(page.getByLabel('Email')).toBeVisible()
 })
+
+test('the dashboard explains how its numbers are calculated', async ({ page, request }) => {
+  const email = newEmail()
+  await signUp(page, email)
+  await request.post(`${API}/e2e/role`, { data: { email, role: 'admin' } })
+  await logIn(page, email)
+
+  await page.goto('/dashboard/insights')
+  await page.getByRole('link', { name: 'How are these numbers calculated?' }).click()
+  await expect(page).toHaveURL(/\/dashboard\/guide$/)
+  await expect(page.getByRole('heading', { name: 'How the numbers work', level: 1 })).toBeVisible()
+  await expect(page.locator('.admin-nav a.active')).toHaveText('How the numbers work')
+
+  await page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'Visitors per school' }).click()
+  await expect(page).toHaveURL(/#schools$/)
+  await expect(page.getByRole('heading', { name: 'Visitors per school' })).toBeInViewport()
+})
