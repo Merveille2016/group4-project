@@ -56,14 +56,21 @@ async function funnelFilter(range, funnelId, { stoppedAt, reached }) {
 // Recent visits, newest first. "trouble" keeps the ones where something
 // went wrong, including searches that found nothing; a funnel and step keep
 // the people who stopped there, finished, or got that far.
-// skip lets the page load the next batch after the first one
-async function visits(range, { filter = 'trouble', funnel, stoppedAt, reached, skip = 0 } = {}) {
+// skip lets the page load the next batch after the first one; school keeps
+// the visits that opened that school's page
+async function visits(range, { filter = 'trouble', funnel, stoppedAt, reached, school, skip = 0 } = {}) {
   const match = insights.inRange(range);
   if (funnel) {
     const people = await funnelFilter(range, funnel, { stoppedAt, reached });
     if (!people) return null;
     Object.assign(match, people);
   }
+  const schoolPath = school && `/universities/${school}`;
+  if (school) {
+    const sessions = await TrackingEvent.distinct('sessionId', { ...insights.inRange(range), type: 'page_view', path: schoolPath });
+    match.sessionId = { $in: sessions };
+  }
+  const onSchool = { $and: [isType('page_view'), { $eq: ['$path', schoolPath] }] };
 
   const rows = await TrackingEvent.aggregate([
     { $match: match },
@@ -83,12 +90,17 @@ async function visits(range, { filter = 'trouble', funnel, stoppedAt, reached, s
         deadClicks: countWhen(isType('dead_click')),
         jsErrors: countWhen(isType('js_error')),
         emptySearches: countWhen({ $and: [isType('search'), { $eq: ['$data.results', 0] }] }),
+        // When a visit started is not always the day the school was opened
+        ...(school && {
+          schoolViews: countWhen({ $and: [onSchool, { $ne: ['$data.resumed', true] }] }),
+          schoolFirst: { $min: { $cond: [onSchool, '$ts', null] } },
+        }),
       },
     },
     {
       $addFields: { issues: { $add: ['$failedCalls', '$formErrors', '$rageClicks', '$deadClicks', '$jsErrors', '$emptySearches'] } },
     },
-    ...(filter === 'trouble' && !funnel ? [{ $match: { issues: { $gt: 0 } } }] : []),
+    ...(filter === 'trouble' && !funnel && !school ? [{ $match: { issues: { $gt: 0 } } }] : []),
     { $sort: { start: -1 } },
     { $facet: { total: [{ $count: 'n' }], rows: [{ $skip: skip }, { $limit: LIST_LIMIT }] } },
   ]);
@@ -114,6 +126,7 @@ async function visits(range, { filter = 'trouble', funnel, stoppedAt, reached, s
         jsErrors: v.jsErrors,
         emptySearches: v.emptySearches,
       },
+      ...(school && { school: { firstOpened: v.schoolFirst, views: v.schoolViews } }),
     })),
   };
 }

@@ -87,7 +87,7 @@ test('schoolHistory averages visitors per school a day from the summaries', asyn
 
   expect(result).toMatchObject({ visitors: null, fromSummaries: true });
   expect(result.schools[0]).toEqual({
-    slug: 'ictu', title: 'ICTU', notFound: false, views: 9, visits: null, visitors: null, perDay: 0, medianMs: null,
+    slug: 'ictu', title: 'ICTU', notFound: false, views: 9, visits: null, visitors: null, visitorDays: 7, perDay: 0, medianMs: null,
   });
   expect(result.schools.find((s) => s.slug === 'nope').notFound).toBe(true);
   // 7 visitor days over a year rounds to 0; 4 of them in a 10 day range is 0.4

@@ -256,3 +256,36 @@ test('only admins can open the dashboard', async ({ page, request }) => {
   await expect(page.getByRole('heading', { name: /Welcome back/ })).toBeVisible()
   await expect(page.locator('nav').getByRole('link', { name: 'Dashboard' }).first()).toBeVisible()
 })
+
+test('an admin can make someone else an admin from the dashboard', async ({ browser, request }) => {
+  const studentEmail = newEmail()
+  const studentContext = await browser.newContext()
+  const student = await studentContext.newPage()
+  await signUp(student, studentEmail)
+  await logIn(student, studentEmail)
+
+  const adminEmail = newEmail()
+  const adminContext = await browser.newContext()
+  const admin = await adminContext.newPage()
+  await signUp(admin, adminEmail)
+  await request.post(`${API}/e2e/role`, { data: { email: adminEmail, role: 'admin' } })
+  await logIn(admin, adminEmail)
+  await admin.goto('/dashboard')
+
+  const people = admin.locator('.people-panel')
+  await people.getByLabel('Search people').fill(adminEmail)
+  await expect(people.locator('.people-list li')).toHaveCount(1)
+  // Nobody can take away their own admin role
+  await expect(people.getByRole('button', { name: 'Make user' })).toBeDisabled()
+
+  await people.getByLabel('Search people').fill(studentEmail)
+  await expect(people.locator('.people-list li')).toHaveCount(1)
+  await people.getByRole('button', { name: 'Make admin' }).click()
+  await people.getByRole('button', { name: 'Yes' }).click()
+  await expect(people.getByRole('status')).toHaveText('Jane Doe is now an admin.')
+
+  await student.goto('/dashboard')
+  await expect(student.getByRole('heading', { name: /Welcome back/ })).toBeVisible()
+  await studentContext.close()
+  await adminContext.close()
+})

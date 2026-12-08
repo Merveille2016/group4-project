@@ -167,11 +167,27 @@ describe('schools', () => {
     expect(await insights.schools(range)).toEqual({
       visitors: 3,
       schools: [
-        { slug: 'ictu', title: 'ICTU', notFound: false, views: 3, visits: 3, visitors: 2, perDay: 0.4, medianMs: 40000 },
-        { slug: 'ub', title: 'UB', notFound: false, views: 1, visits: 1, visitors: 1, perDay: 0.1, medianMs: 20000 },
-        { slug: 'nope', title: 'School not found', notFound: true, views: 1, visits: 1, visitors: 1, perDay: 0.1, medianMs: 2000 },
+        { slug: 'ictu', title: 'ICTU', notFound: false, views: 3, visits: 3, visitors: 2, visitorDays: 3, perDay: 0.4, medianMs: 40000 },
+        { slug: 'ub', title: 'UB', notFound: false, views: 1, visits: 1, visitors: 1, visitorDays: 1, perDay: 0.1, medianMs: 20000 },
+        { slug: 'nope', title: 'School not found', notFound: true, views: 1, visits: 1, visitors: 1, visitorDays: 1, perDay: 0.1, medianMs: 2000 },
       ],
     });
+  });
+
+  test('days are counted in Cameroon time', async () => {
+    await clearTestDb();
+    // 23:30 and 00:30 UTC on either side of midnight are both the same day in Douala
+    await TrackingEvent.insertMany(['2026-12-01T23:30:00Z', '2026-12-02T00:30:00Z'].map((time) => ({
+      visitorId: 'visitor-late', sessionId: `session-${time.slice(11, 13)}`, type: 'page_view', path: '/universities/ictu',
+      ts: new Date(time), durationMs: 1000, data: {}, expiresAt: new Date(now.getTime() + DAY_MS),
+    })));
+    const { schools } = await insights.schools(
+      { since: new Date('2026-11-25T00:00:00Z'), until: new Date('2026-12-02T00:00:00Z') },
+      { timeZone: 'Africa/Douala' },
+    );
+    expect(schools[0]).toMatchObject({ visitorDays: 1, views: 1 });
+    const utc = await insights.schools({ since: new Date('2026-11-25T00:00:00Z'), until: new Date('2026-12-03T00:00:00Z') }, { timeZone: 'UTC' });
+    expect(utc.schools[0]).toMatchObject({ visitorDays: 2 });
   });
 
   test('visits from the day before are left out of a shorter range', async () => {

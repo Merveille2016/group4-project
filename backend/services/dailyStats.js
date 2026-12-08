@@ -129,6 +129,7 @@ async function schoolHistory(range, { timeZone = config.tracking.timeZone } = {}
         views: s.views,
         visits: null,
         visitors: null,
+        visitorDays: s.visitorDays,
         perDay: Math.round((s.visitorDays / days) * 10) / 10,
         medianMs: null,
       }))

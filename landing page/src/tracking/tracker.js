@@ -10,6 +10,9 @@ const MAX_WAITING = 300
 // A visit ends after this long without anything happening
 const SESSION_GAP = 30 * 60 * 1000
 const MIN_SECTION_MS = 500
+// Time stops counting when nobody has touched the page for this long
+const IDLE_MS = 5 * 60 * 1000
+const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll', 'touchstart']
 const SECTION_THRESHOLDS = Array.from({ length: 21 }, (_, i) => i / 20)
 
 const CLICKABLE = 'a, button, summary, [role="button"], [role="link"], [role="tab"]'
@@ -30,6 +33,8 @@ let page = null
 let sectionObserver = null
 let sectionTimes = new Map()
 let recentClicks = []
+let lastActive = 0
+let idle = false
 let field = null
 let lastField = null
 
@@ -131,20 +136,23 @@ function watchSections() {
   })
 }
 
-function stopSections(path) {
+// endAt is when the timing should stop, which is earlier than now after a quiet spell
+function stopSections(path, endAt = performance.now()) {
   if (!sectionObserver) return
   sectionObserver.disconnect()
   sectionObserver = null
 
-  const now = performance.now()
+  const endedMsAgo = performance.now() - endAt
   const totals = new Map()
   sectionTimes.forEach((time, el) => {
     const name = sectionName(el)
-    const ms = time.total + (time.since !== null ? now - time.since : 0)
+    const ms = time.total + (time.since !== null ? Math.max(0, endAt - time.since) : 0)
     if (name) totals.set(name, (totals.get(name) || 0) + ms)
   })
   totals.forEach((ms, section) => {
-    if (ms >= MIN_SECTION_MS) push({ type: 'section_view', path, ts: Date.now() - ms, durationMs: Math.round(ms), data: { section } })
+    if (ms >= MIN_SECTION_MS) {
+      push({ type: 'section_view', path, ts: Date.now() - endedMsAgo - ms, durationMs: Math.round(ms), data: { section } })
+    }
   })
   sectionTimes = new Map()
 }
@@ -161,19 +169,39 @@ function beginPage() {
   watchSections()
 }
 
-function endPage() {
+function endPage(endAt = performance.now()) {
   if (!page) return
-  stopSections(page.path)
-  const durationMs = Math.round(performance.now() - page.start)
+  stopSections(page.path, endAt)
+  const durationMs = Math.round(Math.max(0, endAt - page.start))
   const data = page.resumed ? { resumed: true } : { from: previousPath || undefined }
   data.title = page.title
-  push({ type: 'page_view', path: page.path, ts: Date.now() - durationMs, durationMs, data })
+  push({ type: 'page_view', path: page.path, ts: Date.now() - Math.round(performance.now() - page.start), durationMs, data })
   page = null
+}
+
+// A tab left open while someone is away shouldn't count as time on the page.
+// After a quiet spell the page ends where they were last active, and their
+// next move starts a "came back" stretch, like returning to a hidden tab.
+function onActivity() {
+  lastActive = performance.now()
+  if (!idle) return
+  idle = false
+  beginPage()
+}
+
+function checkIdle() {
+  if (idle || !page || performance.now() - lastActive < IDLE_MS) return
+  idle = true
+  endField(lastActive)
+  endPage(lastActive)
+  flush()
 }
 
 export function startPage(path) {
   // StrictMode runs effects twice in development
   if (path === currentPath) return
+  lastActive = performance.now()
+  idle = false
   endField()
   endPage()
   // Sent straight away, so the dashboard counts a page as soon as it is left
@@ -256,15 +284,15 @@ function onInput(event) {
 }
 
 // The error still showing when someone leaves a field is one they didn't fix there
-function endField() {
+function endField(endAt = performance.now()) {
   if (!field) return
   const { el, name, start, inputs, deletes } = field
   field = null
   lastField = { name, at: Date.now() }
-  const durationMs = Math.round(performance.now() - start)
+  const durationMs = Math.round(Math.max(0, endAt - start))
   const invalid = el.getAttribute('aria-invalid') === 'true'
   const data = { field: name, inputs, deletes, invalid: invalid || undefined, message: invalid ? errorFor(el) : undefined }
-  push({ type: 'field', ts: Date.now() - durationMs, durationMs, data })
+  push({ type: 'field', ts: Date.now() - Math.round(performance.now() - start), durationMs, data })
 }
 
 function watchFormErrors() {
@@ -294,6 +322,7 @@ function onVisibility() {
     endPage()
     flush()
   } else {
+    onActivity()
     beginPage()
   }
 }
@@ -335,5 +364,8 @@ export function installTracking() {
   window.addEventListener('unhandledrejection', (event) => {
     track('js_error', { message: String(event.reason?.message || event.reason || 'Unhandled rejection').slice(0, 200) })
   })
+  lastActive = performance.now()
+  ACTIVITY_EVENTS.forEach((type) => window.addEventListener(type, onActivity, { capture: true, passive: true }))
+  setInterval(checkIdle, 15 * 1000)
   setInterval(flush, FLUSH_EVERY)
 }

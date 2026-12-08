@@ -741,3 +741,170 @@
     text-align: left;
   }
 }
+
+/* People: everyone with an account, and their role */
+.people-panel {
+  min-width: 0;
+}
+
+.people-search input {
+  width: 100%;
+  max-width: 420px;
+  height: 40px;
+  padding: 0 14px;
+  background: var(--light);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  outline: none;
+  font: 14px Inter, sans-serif;
+}
+
+.people-search input:focus {
+  background: #fff;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px #3b82f626;
+}
+
+.people-notice {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  color: #065f46;
+  background: #ecfdf5;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.people-notice.bad {
+  color: #b42318;
+  background: #fef3f2;
+}
+
+.people-count {
+  margin: 14px 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.people-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people-list li {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 4px;
+}
+
+.people-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.people-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.people-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.people-name strong {
+  color: var(--navy);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.people-you {
+  padding: 1px 8px;
+  color: var(--navy);
+  background: var(--blue-soft);
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.people-email,
+.people-meta {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.people-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.role-badge.admin {
+  color: #fff;
+  background: var(--navy);
+}
+
+.people-actions button {
+  padding: 6px 12px;
+  color: var(--navy);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.people-actions button:hover:not(:disabled) {
+  background: var(--blue-soft);
+}
+
+.people-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.people-confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.people-actions .people-yes {
+  color: #fff;
+  background: var(--navy);
+  border-color: var(--navy);
+}
+
+.people-actions .people-yes:hover:not(:disabled) {
+  background: var(--navy-dark);
+}
+
+@media (max-width: 640px) {
+  .people-list li {
+    grid-template-columns: 36px 1fr;
+    gap: 8px 12px;
+  }
+
+  .people-list .avatar {
+    width: 36px;
+    height: 36px;
+  }
+
+  /* The role and its button go under the name on a phone */
+  .people-actions {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}

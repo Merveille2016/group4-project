@@ -64,11 +64,25 @@ export function insightReportRequest(report, days) {
   return request(`/api/admin/insights/${report}?days=${days}`, { fallbackError: 'Could not load the report.' })
 }
 
-// filter is "trouble" or "all"; a funnel id with stoppedAt or reached lists those people instead
-export function visitsRequest({ days, filter, funnel, stoppedAt, reached, skip = 0 }) {
+// filter is "trouble" or "all"; a funnel id with stoppedAt or reached, or a
+// school, lists those visits instead
+export function visitsRequest({ days, filter, funnel, stoppedAt, reached, school, skip = 0 }) {
   const step = stoppedAt ? { stoppedAt } : { reached }
-  const query = new URLSearchParams({ days, skip, ...(funnel ? { funnel, ...step } : { filter }) })
+  let which = { filter }
+  if (funnel) which = { funnel, ...step }
+  else if (school) which = { school }
+  const query = new URLSearchParams({ days, skip, ...which })
   return request(`/api/admin/insights/visits?${query}`, { fallbackError: 'Could not load the visits.' })
+}
+
+// Admins only: the people with accounts, ten at a time, and changing their role
+export function usersRequest({ search = '', skip = 0 } = {}) {
+  const query = new URLSearchParams({ search, skip })
+  return request(`/api/admin/users?${query}`, { fallbackError: 'Could not load the accounts.' })
+}
+
+export function setRoleRequest(id, role) {
+  return request(`/api/admin/users/${encodeURIComponent(id)}/role`, { method: 'PUT', body: { role }, fallbackError: 'Could not change the role.' })
 }
 
 export function visitRequest(sessionId) {

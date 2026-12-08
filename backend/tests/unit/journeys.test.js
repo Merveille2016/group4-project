@@ -96,3 +96,17 @@ test('skip moves on to the next batch of visits', async () => {
   expect(rest.total).toBe(4);
   expect(rest.visits.map((v) => v.sessionId)).toEqual(all.visits.slice(2).map((v) => v.sessionId));
 });
+
+test('lists the visits that opened a school page', async () => {
+  await seed();
+  await TrackingEvent.insertMany(['session-calm1', 'session-login'].map((sessionId) => ({
+    sessionId, visitorId: 'visitor-any', type: 'page_view', path: '/universities/ictu', ts: minutesAgo(10), durationMs: 2000, data: {},
+    expiresAt: new Date(now.getTime() + 3600000),
+  })));
+  const result = await journeys.visits(range, { school: 'ictu' });
+  // Every visit to the school, not only the ones with trouble
+  expect(result.visits.map((v) => v.sessionId).sort()).toEqual(['session-calm1', 'session-login']);
+  expect(result.visits[0].school).toEqual({ firstOpened: minutesAgo(10), views: 1 });
+  expect((await journeys.visits(range, { filter: 'all' })).visits[0]).not.toHaveProperty('school');
+  expect((await journeys.visits(range, { school: 'nowhere' })).total).toBe(0);
+});

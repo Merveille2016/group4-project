@@ -125,7 +125,7 @@ function FormFields({ forms }) {
   )
 }
 
-function SchoolVisitors({ report: pageReport }) {
+function SchoolVisitors({ report: pageReport, onShow }) {
   const { logout } = useAuth()
   const [yearly, setYearly] = useState(false)
   const [year, setYear] = useState({ report: null, error: '' })
@@ -157,8 +157,14 @@ function SchoolVisitors({ report: pageReport }) {
   let summary = 'Loading the last 12 months...'
   if (year.error && yearly) summary = year.error
   else if (report && schools.length === 0) summary = 'Nobody opened a school page in this period.'
-  else if (report && long) summary = `${plural(schools.length, 'school')} opened in the last 12 months. “A day” is the average number of visitors per day; a person counts once per day they came.`
-  else if (report) summary = `${plural(report.visitors, 'visitor')} looked at ${plural(schools.length, 'school')}. Visitors are different people, views count every time a page was opened, and “a day” is the average number of visitors per day.`
+  else if (report && long) summary = `${plural(schools.length, 'school')} opened in the last 12 months.`
+  else if (report) summary = `${plural(report.visitors, 'visitor')} looked at ${plural(schools.length, 'school')}. Visitors are different people and views count every time a page was opened. Click a school to see its visits.`
+  const average = (s) => (s.perDay === 0 && s.views > 0 ? '<0.1' : s.perDay)
+  // The unrounded average for the worked example, with enough digits to be useful
+  const exact = (s) => {
+    const value = s.visitorDays / report.days
+    return value < 0.1 ? Number(value.toPrecision(1)) : Math.round(value * 100) / 100
+  }
 
   return (
     <section className="panel schools-panel" aria-labelledby="schools-title">
@@ -182,7 +188,8 @@ function SchoolVisitors({ report: pageReport }) {
             <span role="columnheader">School</span>
             {!long && <span role="columnheader">Visitors</span>}
             <span role="columnheader">Views</span>
-            <span role="columnheader">A day</span>
+            <span role="columnheader">Days visited</span>
+            <span role="columnheader">Avg per day</span>
             {!long && <span role="columnheader">Per visit</span>}
           </div>
           {schools.map((s) => {
@@ -191,16 +198,24 @@ function SchoolVisitors({ report: pageReport }) {
               <div className="rank-row" role="row" key={s.slug}>
                 <span className="rank-bar" style={{ width: `${(size(s) / max) * 100}%` }} aria-hidden="true" />
                 <span role="cell" className="rank-name">
-                  {school?.short || s.title || s.slug}
+                  <button
+                    type="button"
+                    className="rank-link"
+                    title="See the visits that opened this school"
+                    onClick={() => onShow({ kind: 'school', school: s.slug, name: school?.short || s.title || s.slug, label: `Visited ${school?.short || s.title || s.slug}` })}
+                  >
+                    {school?.short || s.title || s.slug}
+                  </button>
                   {school && <small>{school.city}</small>}
                   {/* The numbers in one line, for phones where the columns don't fit */}
                   <span className="rank-meta">
-                    {[!long && plural(s.visitors, 'visitor'), plural(s.views, 'view'), `${s.perDay === 0 && s.views > 0 ? '<0.1' : s.perDay} a day`, !long && duration(s.medianMs)].filter(Boolean).join(' · ')}
+                    {[!long && plural(s.visitors, 'visitor'), plural(s.views, 'view'), `${plural(s.visitorDays, 'day')} visited`, `${average(s)} per day`, !long && duration(s.medianMs)].filter(Boolean).join(' · ')}
                   </span>
                 </span>
                 {!long && <span role="cell">{s.visitors}</span>}
                 <span role="cell">{s.views}</span>
-                <span role="cell">{s.perDay === 0 && s.views > 0 ? '<0.1' : s.perDay}</span>
+                <span role="cell">{s.visitorDays}</span>
+                <span role="cell" title={`${s.visitorDays} days visited ÷ ${report.days} days`}>{average(s)}</span>
                 {!long && <span role="cell">{duration(s.medianMs)}</span>}
               </div>
             )
@@ -208,6 +223,14 @@ function SchoolVisitors({ report: pageReport }) {
         </div>
       )}
 
+      {schools.length > 0 && (
+        <p className="fields-help">
+          Days visited adds up the days each person came; several visits on the same day count once.
+          Avg per day is days visited ÷ the {report.days} days of this period: for {findUniversity(schools[0].slug)?.short || schools[0].title || schools[0].slug},
+          {' '}{schools[0].visitorDays} ÷ {report.days} ≈ {exact(schools[0])}, shown rounded as {average(schools[0])}.
+          Days are counted in Cameroon time.
+        </p>
+      )}
       {report && unvisited.length > 0 && (
         <div className="chip-group">
           <p>No visitors yet ({unvisited.length})</p>
@@ -380,9 +403,11 @@ function BusiestCharts({ report }) {
 // Visits shown at first, and how many more each "Show more" adds
 const VISITS_STEP = 5
 
-const visitsQuery = (days, filter) => (filter.funnel
-  ? { days, funnel: filter.funnel, stoppedAt: filter.stoppedAt, reached: filter.reached }
-  : { days, filter: filter.kind })
+function visitsQuery(days, filter) {
+  if (filter.funnel) return { days, funnel: filter.funnel, stoppedAt: filter.stoppedAt, reached: filter.reached }
+  if (filter.school) return { days, school: filter.school }
+  return { days, filter: filter.kind }
+}
 
 function VisitList({ days, filter, onFilter, listRef }) {
   const { logout } = useAuth()
@@ -431,13 +456,13 @@ function VisitList({ days, filter, onFilter, listRef }) {
       <div className="funnel-picker" role="group" aria-label="Which visits">
         <button type="button" aria-pressed={filter.kind === 'trouble'} onClick={() => onFilter({ kind: 'trouble' })}>Had trouble</button>
         <button type="button" aria-pressed={filter.kind === 'all'} onClick={() => onFilter({ kind: 'all' })}>Everyone</button>
-        {filter.funnel && <button type="button" aria-pressed="true">{filter.label}</button>}
+        {(filter.funnel || filter.school) && <button type="button" aria-pressed="true">{filter.label}</button>}
       </div>
 
       {loading && <p className="funnel-empty" aria-busy="true">Loading visits...</p>}
       {!loading && result.error && <p className="delete-error" role="alert">{result.error}</p>}
       {data && (data.visits.length === 0 ? (
-        <p className="funnel-empty">{filter.kind === 'trouble' ? 'No visit had trouble in the chosen period.' : 'No visits in the chosen period.'}</p>
+        <p className="funnel-empty">{filter.kind === 'trouble' ? 'No visit had trouble in the chosen period.' : filter.school ? 'Nobody opened this school’s page in the chosen period.' : 'No visits in the chosen period.'}</p>
       ) : (
         <>
           <p className="funnel-summary">
@@ -447,7 +472,7 @@ function VisitList({ days, filter, onFilter, listRef }) {
           <ul className="visit-list">
             {visible.map((v) => (
               <li key={v.sessionId}>
-                <Link to={`/dashboard/insights/visits/${v.sessionId}`}>
+                <Link to={`/dashboard/insights/visits/${v.sessionId}`} state={filter.school ? { highlight: `/universities/${filter.school}` } : undefined}>
                   <span className={`avatar${v.person ? '' : ' anonymous'}`} aria-hidden="true">{initials(v.person)}</span>
                   <span className="visit-main">
                     <span className="visit-who">
@@ -458,6 +483,11 @@ function VisitList({ days, filter, onFilter, listRef }) {
                     <span className="visit-when">
                       {clockTime(v.start)} · {duration(v.durationMs)} · {plural(v.pages, 'page')} · ended on {pageName(v.lastPath)}
                     </span>
+                    {v.school && (
+                      <span className="visit-school">
+                        Opened {filter.name} {clockTime(v.school.firstOpened)}{v.school.views > 1 && ` · ${v.school.views} times`}
+                      </span>
+                    )}
                   </span>
                   <span className="visit-problems">
                     {problemList(v.problems).map((p) => <span key={p} className="problem-tag">{p}</span>)}
@@ -549,7 +579,7 @@ function Insights() {
         {state.timing && <SignupTiming report={state.timing} />}
         {state.funnels && <FunnelChart funnels={state.funnels} onShow={showVisits} />}
         {state.forms && <FormFields forms={state.forms} />}
-        {state.schools && <SchoolVisitors report={state.schools} />}
+        {state.schools && <SchoolVisitors report={state.schools} onShow={showVisits} />}
         {state.busiest && <BusiestPeriods report={state.busiest} />}
         <VisitList days={days} filter={visitFilter} onFilter={setVisitFilter} listRef={visitsRef} />
       </div>

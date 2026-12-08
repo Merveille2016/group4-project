@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AuthError, visitRequest } from '../api'
 import { clockTime, duration, initials, pageName, personName, plural } from '../utils/insights'
@@ -86,6 +86,8 @@ const offset = (ms) => {
 
 function Visit() {
   const { sessionId } = useParams()
+  // Opened from a school's visits, that school's page is marked in the timeline
+  const highlight = useLocation().state?.highlight
   const { logout } = useAuth()
   const [state, setState] = useState({ id: null, visit: null, error: '' })
   const loading = state.id !== sessionId
@@ -161,7 +163,7 @@ function Visit() {
               </div>
               <ol className="timeline">
                 {lines.map(({ e, line }, i) => (
-                  <li key={i} className={line.problem ? 'problem' : undefined}>
+                  <li key={i} className={[line.problem && 'problem', highlight && e.type === 'page_view' && e.path === highlight && 'highlight'].filter(Boolean).join(' ') || undefined}>
                     <time dateTime={e.ts} title={clockTime(e.ts)}>{offset(new Date(e.ts).getTime() - start)}</time>
                     <span className="timeline-dot" aria-hidden="true" />
                     <span className="timeline-text">

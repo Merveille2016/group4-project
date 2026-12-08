@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext'
 import { AuthError, dashboardRequest } from '../api'
 import FunnelPanel from '../components/FunnelPanel'
 import InsightsChat from '../components/InsightsChat'
+import PeoplePanel from '../components/PeoplePanel'
 import universities from '../data/universities'
 import programmes from '../data/programmes'
 import './Dashboard.css'
@@ -83,6 +84,8 @@ function Dashboard() {
         <FunnelPanel />
 
         <InsightsChat />
+
+        <PeoplePanel />
       </div>
     </main>
   )

@@ -357,7 +357,7 @@
 .rank-row {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 80px 70px 70px 90px;
+  grid-template-columns: 1fr 76px 64px 100px 100px 84px;
   gap: 12px;
   align-items: center;
   min-height: 38px;
@@ -367,7 +367,7 @@
 }
 
 .rank-list.long .rank-row {
-  grid-template-columns: 1fr 80px 70px;
+  grid-template-columns: 1fr 64px 100px 100px;
 }
 
 .rank-row > span:not(.rank-bar, .rank-name) {
@@ -409,6 +409,22 @@
 
 .rank-meta {
   display: none;
+}
+
+.rank-link {
+  padding: 0;
+  color: var(--navy);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.rank-link:hover,
+.rank-link:focus-visible {
+  color: var(--blue);
+  text-decoration: underline;
 }
 
 .rank-name small {
@@ -643,6 +659,12 @@
   overflow-wrap: anywhere;
 }
 
+.visit-school {
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .visit-who .visit-badge {
   padding: 1px 8px;
   background: var(--blue-soft);
@@ -797,6 +819,19 @@
   align-items: center;
   gap: 4px 10px;
   overflow-wrap: anywhere;
+}
+
+.timeline li.highlight .timeline-text {
+  padding: 2px 8px;
+  margin-left: -8px;
+  color: var(--navy);
+  background: var(--blue-soft);
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.timeline li.highlight .timeline-dot {
+  background: var(--blue);
 }
 
 .timeline li.problem .timeline-dot {
