@@ -13,31 +13,55 @@ function createMailer(config = defaultConfig) {
     })
     : null;
 
-  return {
-    async sendPasswordReset({ to, name, link, minutes }) {
-      if (!transport) {
-        if (config.isProduction) {
-          console.error('[mailer] SMTP_HOST is not set, so the password reset email was not sent.');
-        } else {
-          console.log(`[mailer] SMTP not configured. Password reset link for ${to}:\n  ${link}`);
-        }
-        return;
+  // Without SMTP the link goes to the console so development still works
+  async function send({ to, subject, lines, what, link }) {
+    if (!transport) {
+      if (config.isProduction) {
+        console.error(`[mailer] SMTP_HOST is not set, so the ${what} email was not sent.`);
+      } else {
+        console.log(`[mailer] SMTP not configured. ${what[0].toUpperCase()}${what.slice(1)} link for ${to}:\n  ${link}`);
       }
+      return;
+    }
+    await transport.sendMail({ from: smtp.from, to, subject, text: lines.join('\n') });
+  }
 
-      const greeting = name ? `Hello ${name},` : 'Hello,';
-      await transport.sendMail({
-        from: smtp.from,
+  const greeting = (name) => (name ? `Hello ${name},` : 'Hello,');
+
+  return {
+    sendPasswordReset({ to, name, link, minutes }) {
+      return send({
         to,
+        link,
+        what: 'password reset',
         subject: 'Reset your UniGuide Cameroon password',
-        text: [
-          greeting,
+        lines: [
+          greeting(name),
           '',
           'Someone asked to reset the password for this account. If it was you, open this link:',
           link,
           '',
           `The link works once and expires in ${minutes} minutes.`,
           'If you did not ask for this, ignore this email; your password stays the same.',
-        ].join('\n'),
+        ],
+      });
+    },
+
+    sendEmailVerification({ to, name, link, hours }) {
+      return send({
+        to,
+        link,
+        what: 'email verification',
+        subject: 'Confirm your UniGuide Cameroon email',
+        lines: [
+          greeting(name),
+          '',
+          'Thanks for signing up to UniGuide Cameroon. Open this link to confirm your email address:',
+          link,
+          '',
+          `The link works once and expires in ${hours} hours.`,
+          'If you did not create an account, ignore this email.',
+        ],
       });
     },
   };

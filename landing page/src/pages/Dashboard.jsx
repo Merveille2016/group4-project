@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AuthError, dashboardRequest } from '../api'
 import DeleteAccount from '../components/DeleteAccount'
+import FunnelPanel from '../components/FunnelPanel'
+import InsightsChat from '../components/InsightsChat'
 import TwoFactorSettings from '../components/TwoFactorSettings'
 import universities from '../data/universities'
 import programmes from '../data/programmes'
@@ -84,43 +85,9 @@ function Dashboard() {
           </section>
         </div>
 
-        <section className="panel">
-          <div className="panel-heading">
-            <h2>All schools</h2>
-            <Link to="/#universities">Open on the site →</Link>
-          </div>
-          <div className="table-wrap">
-            <table className="school-table">
-              <thead>
-                <tr>
-                  <th>School</th>
-                  <th>Town</th>
-                  <th>Departments</th>
-                  <th>Website</th>
-                </tr>
-              </thead>
-              <tbody>
-                {universities.map((u) => (
-                  <tr key={u.slug}>
-                    <td>
-                      <Link to={`/universities/${u.slug}`}>
-                        <strong>{u.short}</strong>
-                        <span>{u.name}</span>
-                      </Link>
-                    </td>
-                    <td>{u.city}</td>
-                    <td>{u.departments.length}</td>
-                    <td>
-                      {u.website
-                        ? <a href={u.website} target="_blank" rel="noreferrer">Visit ↗</a>
-                        : <span className="muted">{u.websiteNote}</span>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        <FunnelPanel />
+
+        <InsightsChat />
 
         <TwoFactorSettings />
 

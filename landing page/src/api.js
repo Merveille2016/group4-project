@@ -1,3 +1,5 @@
+import { flush, track } from './tracking/tracker'
+
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
 export class AuthError extends Error {}
@@ -28,12 +30,16 @@ async function request(path, { method = 'GET', body, fallbackError, refresh = tr
     // The session times out quickly, the refresh cookie keeps the login going
     if (res.status === 401 && refresh && await refreshSession()) res = await send()
   } catch {
+    if (method !== 'GET') track('api_call', { endpoint: path, method, status: 0 })
     throw new Error('Could not reach the server. Make sure the backend is running.')
   }
 
   const data = await res.json().catch(() => ({}))
+  // Form submits (login, sign up, resets) show where people get stuck
+  if (method !== 'GET') track('api_call', { endpoint: path, method, status: res.status, message: res.ok ? undefined : data.message })
   if (res.status === 401) throw new AuthError(data.message || 'Your session has expired.')
-  if (!res.ok) throw new Error(data.message || fallbackError)
+  // The body goes with the error so pages can read flags like emailNotVerified
+  if (!res.ok) throw Object.assign(new Error(data.message || fallbackError), { data })
   return data
 }
 
@@ -45,16 +51,46 @@ export function dashboardRequest() {
   return request('/api/admin/secret-dashboard', { fallbackError: 'Could not load the dashboard.' })
 }
 
+export function insightQuestionsRequest() {
+  return request('/api/admin/insights/questions', { fallbackError: 'Could not load the questions.' })
+}
+
+// Send either the typed question or the id of a suggested one
+export function askInsightsRequest({ question, intent, days }) {
+  return request('/api/admin/insights/ask', { method: 'POST', body: { question, intent, days }, fallbackError: 'Could not get an answer.' })
+}
+
+export function insightReportRequest(report, days) {
+  return request(`/api/admin/insights/${report}?days=${days}`, { fallbackError: 'Could not load the report.' })
+}
+
+// filter is "trouble" or "all"; a funnel id with stoppedAt or reached lists those people instead
+export function visitsRequest({ days, filter, funnel, stoppedAt, reached }) {
+  const step = stoppedAt ? { stoppedAt } : { reached }
+  const query = new URLSearchParams({ days, ...(funnel ? { funnel, ...step } : { filter }) })
+  return request(`/api/admin/insights/visits?${query}`, { fallbackError: 'Could not load the visits.' })
+}
+
+export function visitRequest(sessionId) {
+  return request(`/api/admin/insights/visits/${encodeURIComponent(sessionId)}`, { fallbackError: 'Could not load the visit.' })
+}
+
+// Events from before a login or logout belong to the old session, so they go out first
+function changingSession(path, options) {
+  flush()
+  return request(path, options)
+}
+
 export function loginRequest(email, password) {
-  return request('/api/auth/login', { method: 'POST', body: { email, password }, fallbackError: 'Login failed. Please try again.', refresh: false })
+  return changingSession('/api/auth/login', { method: 'POST', body: { email, password }, fallbackError: 'Login failed. Please try again.', refresh: false })
 }
 
 export function verifyCodeRequest(code) {
-  return request('/api/auth/2fa/verify', { method: 'POST', body: { code }, fallbackError: 'Could not check the code.', refresh: false })
+  return changingSession('/api/auth/2fa/verify', { method: 'POST', body: { code }, fallbackError: 'Could not check the code.', refresh: false })
 }
 
 export function recoverRequest(code) {
-  return request('/api/auth/2fa/recover', { method: 'POST', body: { code }, fallbackError: 'Could not check the backup code.', refresh: false })
+  return changingSession('/api/auth/2fa/recover', { method: 'POST', body: { code }, fallbackError: 'Could not check the backup code.', refresh: false })
 }
 
 export function forgotPasswordRequest(email) {
@@ -63,6 +99,14 @@ export function forgotPasswordRequest(email) {
 
 export function resetPasswordRequest(token, password) {
   return request('/api/auth/reset-password', { method: 'POST', body: { token, password }, fallbackError: 'Could not reset the password.', refresh: false })
+}
+
+export function verifyEmailRequest(token) {
+  return request('/api/auth/verify-email', { method: 'POST', body: { token }, fallbackError: 'Could not verify the email.', refresh: false })
+}
+
+export function resendVerificationRequest(email) {
+  return request('/api/auth/resend-verification', { method: 'POST', body: { email }, fallbackError: 'Could not send the email.', refresh: false })
 }
 
 export function twoFactorStatusRequest() {
@@ -96,7 +140,7 @@ export async function deleteAccountRequest(password) {
 }
 
 export function logoutRequest() {
-  return request('/api/auth/logout', { method: 'POST', refresh: false })
+  return changingSession('/api/auth/logout', { method: 'POST', refresh: false })
 }
 
 // The backend only has the admin register route for now, so student

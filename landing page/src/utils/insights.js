@@ -1,0 +1,69 @@
+export const PERIODS = [
+  { days: 1, label: 'Last 24 hours' },
+  { days: 7, label: 'Last 7 days' },
+  { days: 30, label: 'Last 30 days' },
+  { days: 90, label: 'Last 90 days' },
+]
+
+export const periodLabel = (days) => PERIODS.find((p) => p.days === days)?.label || `Last ${days} days`
+
+// Same wording as the chat answers: 45s, 2m 5s, 1h 10m
+export function duration(ms) {
+  if (ms == null) return '–'
+  const seconds = Math.round(ms / 1000)
+  if (seconds < 60) return `${seconds}s`
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return seconds % 60 ? `${minutes}m ${seconds % 60}s` : `${minutes}m`
+  return minutes % 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${Math.floor(minutes / 60)}h`
+}
+
+export const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`
+
+const PAGE_NAMES = {
+  '/': 'Home search',
+  '/login': 'Log in',
+  '/signup': 'Sign up',
+  '/forgot-password': 'Forgot password',
+  '/reset-password': 'Reset password',
+  '/verify-email': 'Verify email',
+  '/dashboard': 'Dashboard',
+}
+
+export const pageName = (page) => PAGE_NAMES[page] || page
+
+// "Jane Doe", or a short tag for someone who never logged in
+export const personName = (person, visitorId) => (person ? person.name || person.email : `Anonymous visitor ${visitorId.slice(-4)}`)
+
+export const clockTime = (time) => new Date(time)
+  .toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+const PROBLEM_NAMES = {
+  failedCalls: ['failed submit', 'failed submits'],
+  formErrors: ['form error', 'form errors'],
+  rageClicks: ['rage click', 'rage clicks'],
+  deadClicks: ['dead click', 'dead clicks'],
+  jsErrors: ['page error', 'page errors'],
+  emptySearches: ['search with no results', 'searches with no results'],
+}
+
+export const problemList = (problems) => Object.entries(PROBLEM_NAMES)
+  .filter(([key]) => problems[key] > 0)
+  .map(([key, [one, many]]) => plural(problems[key], one, many))
+
+// Visit list filters for a funnel. stoppedFilter takes how many steps they
+// finished, so the number of steps means they finished it all.
+export const stoppedFilter = (funnel, step) => ({
+  kind: 'stopped',
+  funnel: funnel.id,
+  stoppedAt: step,
+  label: step === funnel.steps.length
+    ? `${funnel.title}: finished`
+    : `${funnel.title}: stopped before “${funnel.steps[step].name.toLowerCase()}”`,
+})
+
+export const reachedFilter = (funnel, step) => ({
+  kind: 'reached',
+  funnel: funnel.id,
+  reached: step + 1,
+  label: `${funnel.title}: got as far as “${funnel.steps[step].name.toLowerCase()}”`,
+})

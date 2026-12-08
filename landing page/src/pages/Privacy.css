@@ -1,0 +1,153 @@
+.privacy-page {
+  padding: 56px var(--gutter) 88px;
+  background: var(--light);
+}
+
+.privacy-page article {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 40px 44px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.privacy-page h1 {
+  margin: 0;
+  color: var(--navy);
+  font-family: Poppins, sans-serif;
+  font-size: clamp(28px, 4vw, 36px);
+  letter-spacing: -0.02em;
+}
+
+.privacy-updated {
+  margin: 6px 0 28px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.privacy-page section + section {
+  margin-top: 28px;
+}
+
+.privacy-page h2 {
+  margin: 0 0 10px;
+  font-family: Poppins, sans-serif;
+  font-size: 19px;
+}
+
+.privacy-page p,
+.privacy-page li {
+  color: #334155;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.privacy-page p {
+  margin: 0 0 10px;
+}
+
+.privacy-page ul {
+  margin: 0 0 10px;
+  padding-left: 20px;
+}
+
+.privacy-page li + li {
+  margin-top: 6px;
+}
+
+.privacy-page a {
+  color: var(--blue);
+  font-weight: 500;
+}
+
+.privacy-short {
+  padding: 18px 22px;
+  background: var(--blue-soft);
+  border-radius: 10px;
+}
+
+.privacy-short ul {
+  margin: 0;
+}
+
+.privacy-button {
+  min-height: 40px;
+  padding: 0 16px;
+  color: #fff;
+  background: var(--navy);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.privacy-button:hover {
+  background: var(--navy-dark);
+}
+
+.privacy-table {
+  margin-bottom: 10px;
+  overflow-x: auto;
+}
+
+.privacy-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.privacy-table th,
+.privacy-table td {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.privacy-table th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.privacy-table td:first-child {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+@media (max-width: 800px) {
+  .privacy-page {
+    padding: 28px 16px 64px;
+  }
+
+  .privacy-page article {
+    padding: 24px 18px;
+  }
+
+  /* Each row becomes a small card, so nothing has to scroll sideways */
+  .privacy-table thead {
+    display: none;
+  }
+
+  .privacy-table tr {
+    display: grid;
+    gap: 2px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .privacy-table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .privacy-table td:last-child {
+    color: var(--muted);
+    font-size: 13px;
+  }
+}

@@ -2,17 +2,25 @@ import { Route, Routes } from 'react-router-dom'
 import AuthProvider from './auth/AuthProvider'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
+import ConsentBanner from './components/ConsentBanner'
 import Home from './pages/Home'
 import University from './pages/University'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
 import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
+import VerifyEmail from './pages/VerifyEmail'
 import Dashboard from './pages/Dashboard'
+import Insights from './pages/Insights'
+import Visit from './pages/Visit'
+import Privacy from './pages/Privacy'
 import RequireAuth from './auth/RequireAuth'
+import usePageTracking from './tracking/usePageTracking'
 import './App.css'
 
 function App() {
+  usePageTracking()
+
   return (
     <AuthProvider>
       <div className="app">
@@ -24,10 +32,15 @@ function App() {
           <Route path="/signup" element={<Signup />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
+          <Route path="/privacy" element={<Privacy />} />
           <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
+          <Route path="/dashboard/insights" element={<RequireAuth><Insights /></RequireAuth>} />
+          <Route path="/dashboard/insights/visits/:sessionId" element={<RequireAuth><Visit /></RequireAuth>} />
           <Route path="*" element={<University />} />
         </Routes>
         <Footer />
+        <ConsentBanner />
       </div>
     </AuthProvider>
   )

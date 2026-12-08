@@ -12,23 +12,30 @@ await mongoose.connect(mongo.getUri(), { dbName: 'uniguide_e2e' })
 const { createApp } = require('./app')
 
 const resetLinks = new Map()
+const verifyLinks = new Map()
 const mailer = {
   async sendPasswordReset({ to, link }) {
     resetLinks.set(to, link)
+  },
+  async sendEmailVerification({ to, link }) {
+    verifyLinks.set(to, link)
   },
 }
 
 const roomy = { windowMinutes: 15, max: 10000 }
 const app = createApp({
   mailer,
+  emailDomainExists: async () => true,
   rateLimits: {
     login: roomy, register: roomy, refresh: roomy, forgotPassword: roomy,
-    forgotPasswordPerEmail: roomy, resetPassword: roomy, twoFactorVerify: roomy, twoFactorManage: roomy,
+    forgotPasswordPerEmail: roomy, resetPassword: roomy, twoFactorVerify: roomy, twoFactorManage: roomy, track: roomy,
+    verifyEmail: roomy, resendVerification: roomy, resendVerificationPerEmail: roomy,
   },
 })
 
-// Lets the tests open the reset link that would have been emailed
+// Lets the tests open the links that would have been emailed
 app.get('/e2e/reset-link', (req, res) => res.json({ link: resetLinks.get(req.query.email) || null }))
+app.get('/e2e/verify-link', (req, res) => res.json({ link: verifyLinks.get(req.query.email) || null }))
 
 const port = Number(process.env.E2E_API_PORT) || 5055
 const server = app.listen(port, () => console.log(`e2e backend on http://localhost:${port}`))

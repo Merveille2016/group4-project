@@ -416,3 +416,160 @@
   border-radius: 10px;
   font: 15px ui-monospace, SFMono-Regular, Menlo, monospace;
 }
+
+/* Grid items grow to fit their content, which would let the chip row widen the page */
+.insights-chat {
+  min-width: 0;
+}
+
+.insights-chat .panel-heading h2 {
+  margin-bottom: 14px;
+}
+
+.period-select select {
+  min-height: 34px;
+  padding: 0 10px;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: 14px Inter, sans-serif;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 340px;
+  padding: 16px;
+  overflow-y: auto;
+  background: var(--light);
+  border-radius: 10px;
+}
+
+.chat-message {
+  max-width: 85%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.chat-message p {
+  margin: 0;
+}
+
+.chat-message p + p {
+  margin-top: 6px;
+}
+
+.chat-message.bot {
+  align-self: flex-start;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-bottom-left-radius: 4px;
+}
+
+.chat-message.you {
+  align-self: flex-end;
+  color: #fff;
+  background: var(--navy);
+  border-bottom-right-radius: 4px;
+}
+
+.chat-message.error {
+  color: #b42318;
+  border-color: #fecdca;
+}
+
+.chat-message.pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.chat-message .spinner {
+  border-color: #64748b40;
+  border-top-color: var(--navy);
+}
+
+.chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.chat-suggestions button {
+  padding: 7px 12px;
+  color: var(--navy);
+  background: var(--blue-soft);
+  border: 1px solid #d6e4ff;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.chat-suggestions button:hover:not(:disabled) {
+  background: #dce8ff;
+}
+
+.chat-suggestions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.chat-form {
+  display: flex;
+  gap: 10px;
+}
+
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid #d8e0ea;
+  border-radius: 8px;
+  outline: none;
+  font: 15px Inter, sans-serif;
+}
+
+.chat-form input:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px #3b82f626;
+}
+
+@media (max-width: 800px) {
+  .chat-log {
+    height: 300px;
+    padding: 12px;
+  }
+
+  .chat-message {
+    max-width: 95%;
+  }
+
+  /* One swipeable row instead of a tall stack of chips */
+  .chat-suggestions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .chat-suggestions button {
+    flex-shrink: 0;
+  }
+}
