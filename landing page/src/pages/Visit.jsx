@@ -20,7 +20,11 @@ const CALLS = {
 }
 
 function placeName(path, data) {
-  if (path.startsWith('/universities/')) return `the ${data.title || path.slice('/universities/'.length)} school page`
+  if (path.startsWith('/universities/')) {
+    if (data.title === 'School not found') return 'a school page that doesn’t exist'
+    return `the ${data.title || path.slice('/universities/'.length)} school page`
+  }
+  if (path === '/account') return 'their account page'
   if (path === '/') return 'the home page'
   if (path === '/dashboard') return 'the dashboard'
   if (path.startsWith('/dashboard/insights/visits/')) return 'a visit timeline'

@@ -193,6 +193,10 @@ function SchoolVisitors({ report: pageReport }) {
                 <span role="cell" className="rank-name">
                   {school?.short || s.title || s.slug}
                   {school && <small>{school.city}</small>}
+                  {/* The numbers in one line, for phones where the columns don't fit */}
+                  <span className="rank-meta">
+                    {[!long && plural(s.visitors, 'visitor'), plural(s.views, 'view'), `${s.perDay === 0 && s.views > 0 ? '<0.1' : s.perDay} a day`, !long && duration(s.medianMs)].filter(Boolean).join(' · ')}
+                  </span>
                 </span>
                 {!long && <span role="cell">{s.visitors}</span>}
                 <span role="cell">{s.views}</span>
@@ -373,18 +377,24 @@ function BusiestCharts({ report }) {
   )
 }
 
+// Visits shown at first, and how many more each "Show more" adds
+const VISITS_STEP = 5
+
+const visitsQuery = (days, filter) => (filter.funnel
+  ? { days, funnel: filter.funnel, stoppedAt: filter.stoppedAt, reached: filter.reached }
+  : { days, filter: filter.kind })
+
 function VisitList({ days, filter, onFilter, listRef }) {
   const { logout } = useAuth()
   const key = JSON.stringify({ days, filter })
   const [result, setResult] = useState({ key: null, data: null, error: '' })
+  // Later batches and how many are on screen, for the current list only
+  const [more, setMore] = useState({ key: null, extra: [], shown: VISITS_STEP, loading: false })
   const loading = result.key !== key
 
   useEffect(() => {
     let cancelled = false
-    const query = filter.funnel
-      ? { days, funnel: filter.funnel, stoppedAt: filter.stoppedAt, reached: filter.reached }
-      : { days, filter: filter.kind }
-    visitsRequest(query)
+    visitsRequest(visitsQuery(days, filter))
       .then((data) => { if (!cancelled) setResult({ key, data, error: '' }) })
       .catch((err) => {
         if (cancelled) return
@@ -395,6 +405,26 @@ function VisitList({ days, filter, onFilter, listRef }) {
   }, [key, days, filter, logout])
 
   const data = loading ? null : result.data
+  const current = more.key === key ? more : { key, extra: [], shown: VISITS_STEP, loading: false }
+  const loaded = data ? [...data.visits, ...current.extra] : []
+  const visible = loaded.slice(0, current.shown)
+
+  // Shows the next few, fetching the next batch from the server once the loaded ones run out
+  async function showMore() {
+    const shown = current.shown + VISITS_STEP
+    if (shown <= loaded.length || loaded.length >= data.total) {
+      setMore({ ...current, shown })
+      return
+    }
+    setMore({ ...current, loading: true })
+    try {
+      const next = await visitsRequest({ ...visitsQuery(days, filter), skip: loaded.length })
+      setMore({ key, extra: [...current.extra, ...next.visits], shown, loading: false })
+    } catch (err) {
+      if (err instanceof AuthError) logout('expired')
+      else setMore({ ...current, loading: false })
+    }
+  }
   return (
     <section className="panel visits-panel" aria-labelledby="visits-title" ref={listRef}>
       <h2 id="visits-title">Visits, one by one</h2>
@@ -411,18 +441,18 @@ function VisitList({ days, filter, onFilter, listRef }) {
       ) : (
         <>
           <p className="funnel-summary">
-            {data.total > data.visits.length ? `The ${data.visits.length} newest of ${plural(data.total, 'visit')}.` : `${plural(data.total, 'visit')}.`}
+            {data.total > visible.length ? `The ${visible.length} newest of ${plural(data.total, 'visit')}.` : `${plural(data.total, 'visit')}.`}
             {' '}People who logged in are shown by name; everyone else stays anonymous.
           </p>
           <ul className="visit-list">
-            {data.visits.map((v) => (
+            {visible.map((v) => (
               <li key={v.sessionId}>
                 <Link to={`/dashboard/insights/visits/${v.sessionId}`}>
                   <span className={`avatar${v.person ? '' : ' anonymous'}`} aria-hidden="true">{initials(v.person)}</span>
                   <span className="visit-main">
                     <span className="visit-who">
                       <strong>{personName(v.person, v.visitorId)}</strong>
-                      {v.person?.name && <span>{v.person.email}</span>}
+                      {v.person?.name && <span className="visit-email-text">{v.person.email}</span>}
                       {v.person?.matchedBy === 'browser' && <span className="visit-badge" title="Not logged in during this visit, but this browser logged in as them another time">same browser</span>}
                     </span>
                     <span className="visit-when">
@@ -437,6 +467,11 @@ function VisitList({ days, filter, onFilter, listRef }) {
               </li>
             ))}
           </ul>
+          {visible.length < data.total && (
+            <button type="button" className="visits-more" onClick={showMore} disabled={current.loading}>
+              {current.loading ? 'Loading...' : `Show more (${data.total - visible.length} left)`}
+            </button>
+          )}
         </>
       ))}
     </section>

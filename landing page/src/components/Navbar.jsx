@@ -24,7 +24,8 @@ function Navbar() {
   let active = null
   if (onHome) active = scrolled
   else if (pathname.startsWith('/universities')) active = 'universities'
-  else if (pathname === '/dashboard') active = 'dashboard'
+  else if (pathname.startsWith('/dashboard')) active = 'dashboard'
+  else if (pathname === '/account') active = 'account'
 
   // Don't send people back to the auth pages after they sign in; when switching
   // between login and signup, keep wherever they were originally headed
@@ -57,8 +58,7 @@ function Navbar() {
             {link.label}
           </Link>
         ))}
-        {/* Everyone logged in sees this for now; limit it to admins once the backend has a student role */}
-        {user && (
+        {user?.role === 'admin' && (
           <Link
             to="/dashboard"
             className={active === 'dashboard' ? 'active' : undefined}
@@ -66,6 +66,16 @@ function Navbar() {
             onClick={() => setMenuOpen(false)}
           >
             Dashboard
+          </Link>
+        )}
+        {user && (
+          <Link
+            to="/account"
+            className={active === 'account' ? 'active' : undefined}
+            aria-current={active === 'account' ? 'page' : undefined}
+            onClick={() => setMenuOpen(false)}
+          >
+            Account
           </Link>
         )}
         {checking ? null : user ? (

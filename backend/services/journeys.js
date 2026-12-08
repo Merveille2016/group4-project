@@ -56,7 +56,8 @@ async function funnelFilter(range, funnelId, { stoppedAt, reached }) {
 // Recent visits, newest first. "trouble" keeps the ones where something
 // went wrong, including searches that found nothing; a funnel and step keep
 // the people who stopped there, finished, or got that far.
-async function visits(range, { filter = 'trouble', funnel, stoppedAt, reached } = {}) {
+// skip lets the page load the next batch after the first one
+async function visits(range, { filter = 'trouble', funnel, stoppedAt, reached, skip = 0 } = {}) {
   const match = insights.inRange(range);
   if (funnel) {
     const people = await funnelFilter(range, funnel, { stoppedAt, reached });
@@ -89,7 +90,7 @@ async function visits(range, { filter = 'trouble', funnel, stoppedAt, reached } 
     },
     ...(filter === 'trouble' && !funnel ? [{ $match: { issues: { $gt: 0 } } }] : []),
     { $sort: { start: -1 } },
-    { $facet: { total: [{ $count: 'n' }], rows: [{ $limit: LIST_LIMIT }] } },
+    { $facet: { total: [{ $count: 'n' }], rows: [{ $skip: skip }, { $limit: LIST_LIMIT }] } },
   ]);
   const [{ total, rows: list }] = rows;
   const people = await peopleFor(list);

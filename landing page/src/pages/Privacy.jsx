@@ -114,8 +114,7 @@ function Privacy() {
         <section aria-labelledby="who-title">
           <h2 id="who-title">Who can see it</h2>
           <p>
-            Visit records are shown in the UniGuide dashboard. At the moment every account on the site can open that dashboard,
-            because accounts don’t have separate roles yet; we plan to limit it to the UniGuide team. We don’t sell or share
+            Visit records are shown in the UniGuide dashboard, which only UniGuide admins can open. We don’t sell or share
             your information with anyone else.
           </p>
         </section>
@@ -128,7 +127,7 @@ function Privacy() {
               also deletes every visit record from this browser.
             </li>
             <li>
-              <strong>Delete your account:</strong> from your <Link to="/dashboard">dashboard</Link>. Your account and login records
+              <strong>Delete your account:</strong> from your <Link to="/account">account page</Link>. Your account and login records
               are removed straight away. Your visit records are no longer linked to your name or email, and go after 90 days.
             </li>
             <li>

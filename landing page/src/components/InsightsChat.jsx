@@ -128,7 +128,7 @@ function InsightsChat() {
         <form className="chat-form" onSubmit={handleSubmit}>
           <input
             aria-label="Ask about visitors"
-            placeholder="Ask a question about your visitors"
+            placeholder="Ask about your visitors"
             maxLength={300}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}

@@ -1,4 +1,5 @@
 const request = require('supertest');
+const Admin = require('../../models/Admin');
 const TrackingEvent = require('../../models/TrackingEvent');
 const {
   connectTestDb, clearTestDb, disconnectTestDb, buildApp, createAdmin, DEFAULT_PASSWORD,
@@ -124,5 +125,36 @@ describe('visits', () => {
     const agent = await loggedIn();
     await agent.get('/api/admin/insights/visits?funnel=login&stoppedAt=9').expect(400);
     await agent.get('/api/admin/insights/visits?days=500').expect(400);
+    await agent.get('/api/admin/insights/visits?skip=-1').expect(400);
+  });
+});
+
+describe('roles', () => {
+  test('a regular user cannot see visitor data', async () => {
+    const { agent } = buildApp();
+    const user = await createAdmin({ email: 'user@uniguide.cm', role: 'user' });
+    await agent.post('/api/auth/login').send({ email: user.email, password: DEFAULT_PASSWORD }).expect(200);
+
+    const res = await agent.get('/api/admin/insights/overview').expect(403);
+    expect(res.body.message).toBe('Only admins can do this');
+    await agent.get('/api/admin/insights/visits').expect(403);
+    await agent.post('/api/admin/insights/ask').send({ intent: 'overview' }).expect(403);
+    await agent.get('/api/admin/secret-dashboard').expect(403);
+    // Their own account still works
+    await agent.get('/api/auth/me').expect(200);
+  });
+
+  test('a promotion applies without logging in again', async () => {
+    const { agent } = buildApp();
+    const user = await createAdmin({ email: 'user@uniguide.cm', role: 'user' });
+    await agent.post('/api/auth/login').send({ email: user.email, password: DEFAULT_PASSWORD }).expect(200);
+    await agent.get('/api/admin/insights/overview').expect(403);
+
+    await Admin.updateOne({ _id: user._id }, { role: 'admin' });
+    await agent.get('/api/admin/insights/overview').expect(200);
+    expect((await agent.get('/api/auth/me').expect(200)).body.admin.role).toBe('admin');
+
+    await Admin.updateOne({ _id: user._id }, { role: 'user' });
+    await agent.get('/api/admin/insights/overview').expect(403);
   });
 });

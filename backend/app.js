@@ -3,7 +3,7 @@ const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const session = require('express-session');
 const config = require('./config');
-const { protect } = require('./middleware/authMiddleware');
+const { protect, requireAdmin } = require('./middleware/authMiddleware');
 const { createAuthRouter } = require('./routes/auth');
 const { createTwoFactorRouter } = require('./routes/twoFactor');
 const { createTrackingRouter } = require('./routes/tracking');
@@ -53,7 +53,7 @@ function createApp({
   app.use('/api/track', createTrackingRouter({ rateLimits: limits }));
   app.use('/api/admin/insights', createInsightsRouter());
 
-  app.get('/api/admin/secret-dashboard', protect, (req, res) => {
+  app.get('/api/admin/secret-dashboard', protect, requireAdmin, (req, res) => {
     res.json({
       message: 'Welcome to the secret admin dashboard!',
       adminEmail: req.user.email,

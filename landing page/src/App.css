@@ -1230,7 +1230,13 @@ div.password-input > input {
   }
 
   .footer-bottom a {
-    margin: 0 18px 0 0;
+    margin: 0;
+  }
+
+  .footer-bottom span:last-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
   }
 }
 
@@ -1295,11 +1301,8 @@ div.password-input > input {
     transform: scale(0.88);
   }
 
+  /* Two short columns read better on a phone than one very long one */
   .footer-main {
-    grid-template-columns: 1fr;
-  }
-
-  .footer-brand {
-    grid-column: auto;
+    gap: 28px 20px;
   }
 }

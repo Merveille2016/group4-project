@@ -65,9 +65,9 @@ export function insightReportRequest(report, days) {
 }
 
 // filter is "trouble" or "all"; a funnel id with stoppedAt or reached lists those people instead
-export function visitsRequest({ days, filter, funnel, stoppedAt, reached }) {
+export function visitsRequest({ days, filter, funnel, stoppedAt, reached, skip = 0 }) {
   const step = stoppedAt ? { stoppedAt } : { reached }
-  const query = new URLSearchParams({ days, ...(funnel ? { funnel, ...step } : { filter }) })
+  const query = new URLSearchParams({ days, skip, ...(funnel ? { funnel, ...step } : { filter }) })
   return request(`/api/admin/insights/visits?${query}`, { fallbackError: 'Could not load the visits.' })
 }
 

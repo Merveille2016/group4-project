@@ -1,6 +1,6 @@
 const express = require('express');
 const config = require('../config');
-const { protect } = require('../middleware/authMiddleware');
+const { protect, requireAdmin } = require('../middleware/authMiddleware');
 const insights = require('../services/insights');
 const chat = require('../services/insightsChat');
 const dailyStats = require('../services/dailyStats');
@@ -32,14 +32,15 @@ function parseDays(value, max = MAX_DAYS) {
   return Number.isInteger(days) && days >= 1 && days <= max ? days : null;
 }
 
-// Every logged in account is an admin for now; roles come later
+// Visitor data, names and emails included, is for admins only
 function createInsightsRouter() {
   const router = express.Router();
+  router.use(protect, requireAdmin);
 
   // The dashboard chat: suggested questions, and answers in plain sentences
-  router.get('/questions', protect, (req, res) => res.json({ questions: chat.QUESTIONS }));
+  router.get('/questions', (req, res) => res.json({ questions: chat.QUESTIONS }));
 
-  router.post('/ask', protect, async (req, res) => {
+  router.post('/ask', async (req, res) => {
     const { question = '', intent, days } = req.body || {};
     if (typeof question !== 'string' || question.length > 300) {
       return res.status(400).json({ message: 'The question must be text of at most 300 characters' });
@@ -55,25 +56,27 @@ function createInsightsRouter() {
   });
 
   // Visits one by one: who it was, what went wrong, and the full timeline
-  router.get('/visits', protect, async (req, res) => {
+  router.get('/visits', async (req, res) => {
     const days = parseDays(req.query.days);
     if (!days) return res.status(400).json({ message: `days must be a whole number from 1 to ${MAX_DAYS}` });
     const filter = req.query.filter === 'all' ? 'all' : 'trouble';
     const funnel = typeof req.query.funnel === 'string' ? req.query.funnel : undefined;
+    const skip = req.query.skip === undefined ? 0 : Number(req.query.skip);
+    if (!Number.isInteger(skip) || skip < 0) return res.status(400).json({ message: 'skip must be a whole number' });
     const result = await journeys.visits(insights.rangeFor(days), {
-      filter, funnel, stoppedAt: Number(req.query.stoppedAt), reached: Number(req.query.reached),
+      filter, funnel, stoppedAt: Number(req.query.stoppedAt), reached: Number(req.query.reached), skip,
     });
     if (!result) return res.status(400).json({ message: 'Unknown funnel step' });
     return res.json({ days, filter, ...result });
   });
 
-  router.get('/visits/:sessionId', protect, async (req, res) => {
+  router.get('/visits/:sessionId', async (req, res) => {
     const result = await journeys.visit(req.params.sessionId);
     if (!result) return res.status(404).json({ message: 'Visit not found' });
     return res.json(result);
   });
 
-  router.get('/:report', protect, async (req, res) => {
+  router.get('/:report', async (req, res) => {
     if (!Object.hasOwn(REPORTS, req.params.report)) return res.status(404).json({ message: 'Unknown report' });
 
     const max = Object.hasOwn(HISTORY, req.params.report) ? MAX_HISTORY_DAYS : MAX_DAYS;

@@ -88,3 +88,11 @@ test('a visit has its full timeline', async () => {
   expect(await journeys.visit('session-missing')).toBeNull();
   expect(await journeys.visit('bad id!')).toBeNull();
 });
+
+test('skip moves on to the next batch of visits', async () => {
+  await seed();
+  const all = await journeys.visits(range, { filter: 'all' });
+  const rest = await journeys.visits(range, { filter: 'all', skip: 2 });
+  expect(rest.total).toBe(4);
+  expect(rest.visits.map((v) => v.sessionId)).toEqual(all.visits.slice(2).map((v) => v.sessionId));
+});

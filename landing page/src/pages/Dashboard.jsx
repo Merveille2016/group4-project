@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AuthError, dashboardRequest } from '../api'
-import DeleteAccount from '../components/DeleteAccount'
 import FunnelPanel from '../components/FunnelPanel'
 import InsightsChat from '../components/InsightsChat'
-import TwoFactorSettings from '../components/TwoFactorSettings'
 import universities from '../data/universities'
 import programmes from '../data/programmes'
 import './Dashboard.css'
@@ -14,7 +13,7 @@ const totalDepartments = universities.reduce((n, u) => n + u.departments.length,
 const totalCourses = universities.reduce((n, u) => n + u.departments.reduce((m, d) => m + d.courses.length, 0), 0)
 
 function Dashboard() {
-  const { user, logout, backupCodesLeft } = useAuth()
+  const { user, logout } = useAuth()
   const [status, setStatus] = useState({ loading: true, error: '', message: '' })
 
   useEffect(() => {
@@ -49,16 +48,12 @@ function Dashboard() {
       </section>
 
       <div className="dashboard-body">
-        {backupCodesLeft !== undefined && (
-          <p className="dashboard-notice" role="status">
-            You signed in with a backup code. You have {backupCodesLeft} left.
-            {backupCodesLeft < 3 && ' Create new ones below, or turn two factor authentication off and on again if you lost your phone.'}
-          </p>
-        )}
-
         <div className="dashboard-grid">
           <section className="panel">
-            <h2>Your account</h2>
+            <div className="panel-heading">
+              <h2>Your account</h2>
+              <Link to="/account">Settings →</Link>
+            </div>
             <dl className="account-list">
               <div><dt>Name</dt><dd>{user.name || <span className="muted">Not set</span>}</dd></div>
               <div><dt>Email</dt><dd>{user.email}</dd></div>
@@ -88,10 +83,6 @@ function Dashboard() {
         <FunnelPanel />
 
         <InsightsChat />
-
-        <TwoFactorSettings />
-
-        <DeleteAccount />
       </div>
     </main>
   )

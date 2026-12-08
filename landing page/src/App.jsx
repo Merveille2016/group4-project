@@ -11,6 +11,7 @@ import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
 import VerifyEmail from './pages/VerifyEmail'
 import Dashboard from './pages/Dashboard'
+import Account from './pages/Account'
 import Insights from './pages/Insights'
 import Visit from './pages/Visit'
 import Privacy from './pages/Privacy'
@@ -34,9 +35,10 @@ function App() {
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/verify-email" element={<VerifyEmail />} />
           <Route path="/privacy" element={<Privacy />} />
-          <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
-          <Route path="/dashboard/insights" element={<RequireAuth><Insights /></RequireAuth>} />
-          <Route path="/dashboard/insights/visits/:sessionId" element={<RequireAuth><Visit /></RequireAuth>} />
+          <Route path="/account" element={<RequireAuth><Account /></RequireAuth>} />
+          <Route path="/dashboard" element={<RequireAuth role="admin"><Dashboard /></RequireAuth>} />
+          <Route path="/dashboard/insights" element={<RequireAuth role="admin"><Insights /></RequireAuth>} />
+          <Route path="/dashboard/insights/visits/:sessionId" element={<RequireAuth role="admin"><Visit /></RequireAuth>} />
           <Route path="*" element={<University />} />
         </Routes>
         <Footer />

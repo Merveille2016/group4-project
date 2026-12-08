@@ -31,6 +31,7 @@ const PAGE_NAMES = {
   '/dashboard': 'Dashboard',
   '/dashboard/insights': 'Visitor insights',
   '/privacy': 'Privacy',
+  '/account': 'Account',
 }
 
 export function pageName(page) {

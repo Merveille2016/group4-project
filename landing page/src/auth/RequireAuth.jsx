@@ -1,8 +1,9 @@
-import { Navigate, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './AuthContext'
 import './RequireAuth.css'
 
-function RequireAuth({ children }) {
+// role="admin" keeps a page for admins; everyone else logged in sees why they can't open it
+function RequireAuth({ children, role }) {
   const { user, checking, endedBy } = useAuth()
   const location = useLocation()
 
@@ -23,6 +24,21 @@ function RequireAuth({ children }) {
     // Someone who just logged out or deleted their account wants to leave, not log in again
     if (endedBy === 'user' || endedBy === 'deleted') return <Navigate to="/" replace />
     return <Navigate to="/login" replace state={{ from: location.pathname, reason: endedBy }} />
+  }
+  if (role && user.role !== role) {
+    return (
+      <main className="auth-checking">
+        <div className="auth-checking-band" />
+        <section className="admins-only" aria-labelledby="admins-only-title">
+          <h1 id="admins-only-title">This page is for admins</h1>
+          <p>The dashboard shows how visitors use the site, so only the UniGuide team can open it. Your account is a regular account.</p>
+          <div>
+            <Link className="admins-only-primary" to="/account">Go to your account</Link>
+            <Link to="/">Back to the home page</Link>
+          </div>
+        </section>
+      </main>
+    )
   }
   return children
 }

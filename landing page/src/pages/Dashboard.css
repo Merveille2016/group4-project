@@ -703,8 +703,9 @@
 
 @media (max-width: 800px) {
   /* The controls go under the heading so the heading keeps its width */
-  .panel-heading:has(.panel-sub) {
+  .panel-heading {
     flex-wrap: wrap;
+    row-gap: 10px;
   }
 
   .chat-message {
@@ -725,5 +726,18 @@
 
   .chat-menu-list {
     width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Label above value, so long emails get the whole width */
+  .account-list div {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .account-list dd {
+    text-align: left;
   }
 }

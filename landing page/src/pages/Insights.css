@@ -407,6 +407,10 @@
   font-weight: 600;
 }
 
+.rank-meta {
+  display: none;
+}
+
 .rank-name small {
   margin-left: 8px;
   color: var(--muted);
@@ -573,6 +577,28 @@
 .visit-list a:hover,
 .visit-list a:focus-visible {
   background: #f8faff;
+}
+
+.visits-more {
+  display: block;
+  margin: 14px auto 0;
+  padding: 9px 20px;
+  color: var(--navy);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.visits-more:hover:not(:disabled) {
+  background: var(--blue-soft);
+}
+
+.visits-more:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 
 .avatar {
@@ -854,21 +880,6 @@
     gap: 0;
   }
 
-  .rank-row {
-    grid-template-columns: 1fr 48px 44px 40px 56px;
-    gap: 8px;
-    padding: 0 8px;
-    font-size: 13px;
-  }
-
-  .rank-name small {
-    display: block;
-    margin: 0;
-  }
-
-  .rank-list.long .rank-row {
-    grid-template-columns: 1fr 48px 44px;
-  }
 
   .visit-stats {
     grid-template-columns: 1fr 1fr;
@@ -933,5 +944,43 @@
   .fields-table th,
   .fields-table td {
     padding: 10px 6px;
+  }
+}
+
+@media (max-width: 640px) {
+  .funnel-panel .panel-heading {
+    margin-bottom: 16px;
+  }
+
+  /* The columns don't fit a phone: name on top, numbers in one line below */
+  .rank-head,
+  .rank-row > span[role="cell"]:not(.rank-name) {
+    display: none;
+  }
+
+  .rank-row,
+  .rank-list.long .rank-row {
+    grid-template-columns: 1fr;
+    padding: 8px 12px;
+  }
+
+  .rank-name small {
+    margin-left: 6px;
+  }
+
+  .rank-meta {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+  }
+
+  /* One line for the email, cut short if it is long */
+  .visit-who .visit-email-text {
+    display: block;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

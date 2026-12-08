@@ -51,9 +51,9 @@ async function logOut(page) {
   await expect(page.locator('button.login-button', { hasText: 'Logout' })).toHaveCount(0)
 }
 
-// Turns on 2FA from the dashboard and returns the secret and backup codes
+// Turns on 2FA from the account page and returns the secret and backup codes
 async function enableTwoFactor(page) {
-  await page.goto('/dashboard')
+  await page.goto('/account')
   await page.getByRole('button', { name: 'Set up two factor authentication' }).click()
   await expect(page.getByAltText('QR code for your authenticator app')).toBeVisible()
   const secret = (await page.locator('.secret-key').innerText()).replace(/\s/g, '')
@@ -135,7 +135,7 @@ test('enrolment, login with a code, backup code recovery and turning it off', as
   await page.getByLabel('Code', { exact: true }).fill(totp(secret, 1))
   await page.getByRole('button', { name: 'Verify' }).click()
   await expect(page.getByRole('button', { name: 'Logout' }).first()).toBeVisible()
-  await page.goto('/dashboard')
+  await page.goto('/account')
   await expect(page.getByText('Signing in needs your password and a code from your phone')).toBeVisible()
   await logOut(page)
 
@@ -144,8 +144,8 @@ test('enrolment, login with a code, backup code recovery and turning it off', as
   await page.getByLabel('Backup code', { exact: true }).fill(codes[0])
   await page.getByRole('button', { name: 'Verify' }).click()
   await expect(page).toHaveURL(/localhost:\d+\/$/)
-  await page.locator('nav').getByRole('link', { name: 'Dashboard' }).first().click()
-  await expect(page).toHaveURL(/\/dashboard$/)
+  await page.locator('nav').getByRole('link', { name: 'Account' }).first().click()
+  await expect(page).toHaveURL(/\/account$/)
   await expect(page.getByText('You signed in with a backup code. You have 9 left.')).toBeVisible()
   await logOut(page)
 
@@ -158,7 +158,7 @@ test('enrolment, login with a code, backup code recovery and turning it off', as
   await page.getByLabel('Backup code', { exact: true }).fill(codes[1])
   await page.getByRole('button', { name: 'Verify' }).click()
   await expect(page).toHaveURL(/localhost:\d+\/$/)
-  await page.goto('/dashboard')
+  await page.goto('/account')
 
   await page.getByRole('button', { name: 'Turn off' }).click()
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
@@ -196,8 +196,8 @@ test('new backup codes replace the old ones', async ({ page }) => {
   await page.getByLabel('Code', { exact: true }).fill(fresh[0])
   await page.getByRole('button', { name: 'Verify' }).click()
   await expect(page).toHaveURL(/localhost:\d+\/$/)
-  await page.locator('nav').getByRole('link', { name: 'Dashboard' }).first().click()
-  await expect(page).toHaveURL(/\/dashboard$/)
+  await page.locator('nav').getByRole('link', { name: 'Account' }).first().click()
+  await expect(page).toHaveURL(/\/account$/)
   await expect(page.getByText('You signed in with a backup code. You have 9 left.')).toBeVisible()
 })
 
@@ -222,16 +222,37 @@ test('the refresh cookie keeps the login going after the session cookie is gone'
   const email = newEmail()
   await signUp(page, email)
   await logIn(page, email)
-  await page.goto('/dashboard')
+  await page.goto('/account')
   await expect(page.getByText('Session verified')).toBeVisible()
 
   await context.clearCookies({ name: 'uniguide.sid' })
   await page.reload()
-  await expect(page).toHaveURL(/\/dashboard$/)
+  await expect(page).toHaveURL(/\/account$/)
   await expect(page.getByText('Session verified')).toBeVisible()
 })
 
 test('route guards keep logged out people off the dashboard', async ({ page }) => {
   await page.goto('/dashboard')
   await expect(page).toHaveURL(/\/login$/)
+})
+
+test('only admins can open the dashboard', async ({ page, request }) => {
+  const email = newEmail()
+  await signUp(page, email)
+  await logIn(page, email)
+
+  // New accounts are regular users
+  await expect(page.locator('nav').getByRole('link', { name: 'Dashboard' })).toHaveCount(0)
+  await page.goto('/dashboard')
+  await expect(page.getByRole('heading', { name: 'This page is for admins' })).toBeVisible()
+  await page.goto('/dashboard/insights')
+  await expect(page.getByRole('heading', { name: 'This page is for admins' })).toBeVisible()
+  await page.getByRole('link', { name: 'Go to your account' }).click()
+  await expect(page).toHaveURL(/\/account$/)
+  await expect(page.getByText('user', { exact: true })).toBeVisible()
+
+  await request.post(`${API}/e2e/role`, { data: { email, role: 'admin' } })
+  await page.goto('/dashboard')
+  await expect(page.getByRole('heading', { name: /Welcome back/ })).toBeVisible()
+  await expect(page.locator('nav').getByRole('link', { name: 'Dashboard' }).first()).toBeVisible()
 })
