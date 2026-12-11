@@ -103,7 +103,7 @@ function Home() {
             <SearchIcon />
             <input
               aria-label="Search universities"
-              placeholder="Search for a university, course or town..."
+              placeholder="Search schools, courses or towns"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
             />

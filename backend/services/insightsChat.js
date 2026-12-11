@@ -1,4 +1,5 @@
 const insights = require('./insights');
+const journeys = require('./journeys');
 
 const DEFAULT_DAYS = 7;
 const MAX_DAYS = 90;
@@ -38,7 +39,9 @@ function duration(ms) {
   if (seconds < 60) return `${seconds}s`;
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return seconds % 60 ? `${minutes}m ${seconds % 60}s` : `${minutes}m`;
-  return minutes % 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${Math.floor(minutes / 60)}h`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return minutes % 60 ? `${hours}h ${minutes % 60}m` : `${hours}h`;
+  return hours % 24 ? `${Math.floor(hours / 24)}d ${hours % 24}h` : `${Math.floor(hours / 24)}d`;
 }
 
 const WEEKDAY_NAMES = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
@@ -114,7 +117,7 @@ const INTENTS = [
 
       const drop = biggestDrop(funnels);
       if (drop) {
-        lines.push(`Biggest drop-off is in "${drop.funnel.title}": only ${drop.step.ofPrevious}% of the ${drop.previous.count} who got to "${lower(drop.previous.name)}" went on to "${lower(drop.step.name)}".`);
+        lines.push(`The biggest drop is in "${drop.funnel.title}": only ${drop.step.ofPrevious}% of the ${drop.previous.count} who got to "${lower(drop.previous.name)}" went on to "${lower(drop.step.name)}".`);
       }
       return lines;
     },
@@ -316,11 +319,16 @@ const INTENTS = [
     label: 'Where do people spend the most time?',
     keywords: ['time', 'spend', 'spent', 'longest', 'section', 'pages', 'most viewed', 'popular', 'position'],
     async answer(range, days) {
-      const [{ pages }, { sections }] = await Promise.all([insights.pageTimes(range), insights.sectionTimes(range)]);
+      const [{ pages }, { sections }, { totals }] = await Promise.all([
+        insights.pageTimes(range), insights.sectionTimes(range), journeys.timeSpent(range),
+      ]);
       if (pages.length === 0) return noVisits(days);
 
       const top = [...pages].sort((a, b) => b.totalMs - a.totalMs).slice(0, 4);
-      const lines = [`Most time goes to ${top.map((p) => `${pageName(p.page)} (${duration(p.medianMs)} per visit, ${plural(p.sessions, 'visit')})`).join('; ')}.`];
+      const lines = [
+        `In ${period(days)}, visitors spent ${duration(totals.totalMs)} on the site: about ${duration(totals.avgPerVisitorMs)} per person and ${duration(totals.avgPerVisitMs)} per visit.`,
+      ];
+      lines.push(`Most time goes to ${top.map((p) => `${pageName(p.page)} (${duration(p.medianMs)} per visit, ${plural(p.sessions, 'visit')})`).join('; ')}.`);
       top.slice(0, 2).forEach((p) => {
         const parts = sections.filter((s) => s.page === p.page).slice(0, 3);
         if (parts.length > 1) {

@@ -64,11 +64,31 @@ export function insightReportRequest(report, days) {
   return request(`/api/admin/insights/${report}?days=${days}`, { fallbackError: 'Could not load the report.' })
 }
 
-// filter is "trouble" or "all"; a funnel id with stoppedAt or reached lists those people instead
-export function visitsRequest({ days, filter, funnel, stoppedAt, reached }) {
+// filter is "trouble" or "all"; a funnel id with stoppedAt or reached, or a
+// school, lists those visits instead
+export function visitsRequest({ days, filter, funnel, stoppedAt, reached, school, visitor, skip = 0, limit }) {
   const step = stoppedAt ? { stoppedAt } : { reached }
-  const query = new URLSearchParams({ days, ...(funnel ? { funnel, ...step } : { filter }) })
+  let which = { filter }
+  if (funnel) which = { funnel, ...step }
+  else if (school) which = { school }
+  else if (visitor) which = { visitor }
+  const query = new URLSearchParams({ days, skip, ...(limit && { limit }), ...which })
   return request(`/api/admin/insights/visits?${query}`, { fallbackError: 'Could not load the visits.' })
+}
+
+// Admins only: the people with accounts, ten at a time, and changing their role
+export function usersRequest({ search = '', skip = 0 } = {}) {
+  const query = new URLSearchParams({ search, skip })
+  return request(`/api/admin/users?${query}`, { fallbackError: 'Could not load the accounts.' })
+}
+
+export function setRoleRequest(id, role) {
+  return request(`/api/admin/users/${encodeURIComponent(id)}/role`, { method: 'PUT', body: { role }, fallbackError: 'Could not change the role.' })
+}
+
+// Time spent: overall, per feature, and one page of people
+export function timeRequest({ days, skip = 0 }) {
+  return request(`/api/admin/insights/time?${new URLSearchParams({ days, skip })}`, { fallbackError: 'Could not load the time spent.' })
 }
 
 export function visitRequest(sessionId) {
@@ -160,6 +180,11 @@ export function universitiesRequest() {
 }
 
 // Dashboard only: includes suspended schools, so it needs a login
+// Tiny, so every open page can ask often whether the school list changed
+export function universitiesVersionRequest() {
+  return request('/api/universities/version', { fallbackError: 'Could not check the schools.', refresh: false })
+}
+
 export function allUniversitiesRequest() {
   return request('/api/universities?includeSuspended=true', { fallbackError: 'Could not load the schools.' })
 }

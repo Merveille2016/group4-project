@@ -1,4 +1,5 @@
 const request = require('supertest');
+const Admin = require('../../models/Admin');
 const TrackingEvent = require('../../models/TrackingEvent');
 const {
   connectTestDb, clearTestDb, disconnectTestDb, buildApp, createAdmin, DEFAULT_PASSWORD,
@@ -48,6 +49,8 @@ describe('GET /api/admin/insights/:report', () => {
     expect(res.body).toMatchObject({ days: 365, bucket: 'month', fromSummaries: true });
     await agent.get('/api/admin/insights/busiest?days=367').expect(400);
     await agent.get('/api/admin/insights/funnels?days=365').expect(400);
+    const schools = await agent.get('/api/admin/insights/schools?days=365').expect(200);
+    expect(schools.body).toMatchObject({ days: 365, fromSummaries: true });
   });
 
   test('sections can be filtered by page', async () => {
@@ -122,5 +125,45 @@ describe('visits', () => {
     const agent = await loggedIn();
     await agent.get('/api/admin/insights/visits?funnel=login&stoppedAt=9').expect(400);
     await agent.get('/api/admin/insights/visits?days=500').expect(400);
+    await agent.get('/api/admin/insights/visits?skip=-1').expect(400);
+    await agent.get('/api/admin/insights/visits?limit=0').expect(400);
+    await agent.get('/api/admin/insights/visits?limit=51').expect(400);
+    await agent.get('/api/admin/insights/visits?limit=5').expect(200);
+    await agent.get('/api/admin/insights/visits?visitor=bad!').expect(400);
+    const time = await agent.get('/api/admin/insights/time?days=30').expect(200);
+    expect(time.body).toMatchObject({ days: 30, totals: { visits: 0 }, features: [], people: { total: 0, rows: [] } });
+    await agent.get('/api/admin/insights/time?skip=-2').expect(400);
+    await agent.get('/api/admin/insights/visits?school=../../x').expect(400);
+    await agent.get('/api/admin/insights/visits?school=ictu').expect(200);
+  });
+});
+
+describe('roles', () => {
+  test('a regular user cannot see visitor data', async () => {
+    const { agent } = buildApp();
+    const user = await createAdmin({ email: 'user@uniguide.cm', role: 'user' });
+    await agent.post('/api/auth/login').send({ email: user.email, password: DEFAULT_PASSWORD }).expect(200);
+
+    const res = await agent.get('/api/admin/insights/overview').expect(403);
+    expect(res.body.message).toBe('Only admins can do this');
+    await agent.get('/api/admin/insights/visits').expect(403);
+    await agent.post('/api/admin/insights/ask').send({ intent: 'overview' }).expect(403);
+    await agent.get('/api/admin/secret-dashboard').expect(403);
+    // Their own account still works
+    await agent.get('/api/auth/me').expect(200);
+  });
+
+  test('a promotion applies without logging in again', async () => {
+    const { agent } = buildApp();
+    const user = await createAdmin({ email: 'user@uniguide.cm', role: 'user' });
+    await agent.post('/api/auth/login').send({ email: user.email, password: DEFAULT_PASSWORD }).expect(200);
+    await agent.get('/api/admin/insights/overview').expect(403);
+
+    await Admin.updateOne({ _id: user._id }, { role: 'admin' });
+    await agent.get('/api/admin/insights/overview').expect(200);
+    expect((await agent.get('/api/auth/me').expect(200)).body.admin.role).toBe('admin');
+
+    await Admin.updateOne({ _id: user._id }, { role: 'user' });
+    await agent.get('/api/admin/insights/overview').expect(403);
   });
 });

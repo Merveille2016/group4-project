@@ -559,12 +559,13 @@ async function fields(range) {
 
 // School pages send the school's short name from the page title, so the
 // reports can name schools without the backend knowing the school list
-async function schools(range) {
+async function schools(range, { timeZone = config.tracking.timeZone } = {}) {
   const events = await TrackingEvent.find({ ...inRange(range), type: 'page_view', path: /^\/universities\// })
     .sort({ ts: 1 })
     .select('visitorId sessionId path ts durationMs data')
     .lean();
   const days = Math.max(1, Math.round((range.until - range.since) / DAY_MS));
+  const clock = localClock(timeZone);
 
   const bySchool = new Map();
   const everyone = new Set();
@@ -574,11 +575,13 @@ async function schools(range) {
       bySchool.set(slug, { slug, title: null, views: 0, visits: new Map(), visitors: new Set(), visitorDays: new Set() });
     }
     const s = bySchool.get(slug);
-    if (e.data.title) s.title = e.data.title;
-    if (!e.data.resumed) s.views += 1;
+    // Empty data is not stored, so older views may have none
+    if (e.data?.title) s.title = e.data.title;
+    if (!e.data?.resumed) s.views += 1;
     s.visits.set(e.sessionId, (s.visits.get(e.sessionId) || 0) + e.durationMs);
     s.visitors.add(e.visitorId);
-    s.visitorDays.add(`${e.visitorId} ${e.ts.toISOString().slice(0, 10)}`);
+    // Days are Cameroon days, like the busiest periods charts
+    s.visitorDays.add(`${e.visitorId} ${clock(e.ts).day}`);
     everyone.add(e.visitorId);
   });
 
@@ -592,9 +595,13 @@ async function schools(range) {
         views: s.views,
         visits: s.visits.size,
         visitors: s.visitors.size,
-        // Average visitors a day: each person counts once per day they came
+        // Each person counts once per day they came; the average spreads that over the period
+        visitorDays: s.visitorDays.size,
         perDay: Math.round((s.visitorDays.size / days) * 10) / 10,
         medianMs: roundMs(median([...s.visits.values()])),
+        // All the time spent on this school's page, and that shared out per person
+        totalMs: roundMs([...s.visits.values()].reduce((sum, ms) => sum + ms, 0)),
+        avgPerVisitorMs: roundMs([...s.visits.values()].reduce((sum, ms) => sum + ms, 0) / s.visitors.size),
       }))
       .sort((a, b) => b.visitors - a.visitors || b.views - a.views),
   };

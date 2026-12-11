@@ -86,6 +86,47 @@ function createMailer(config = defaultConfig) {
       });
       console.log(`[mailer] Password reset email sent to ${to} (${info.messageId})`);
     },
+
+    // Sign up needs this: an account can't log in until the email is confirmed
+    async sendEmailVerification({ to, name, link, hours }) {
+      if (!transport) {
+        if (config.isProduction) {
+          console.error('[mailer] SMTP is not configured, so the email verification email was not sent.');
+        } else {
+          console.log(`[mailer] SMTP not configured. Email verification link for ${to}:\n  ${link}`);
+        }
+        return;
+      }
+
+      const greeting = name ? `Hello ${name},` : 'Hello,';
+      const info = await transport.sendMail({
+        from,
+        to,
+        subject: 'Confirm your UniGuide Cameroon email',
+        text: [
+          greeting,
+          '',
+          'Thanks for signing up to UniGuide Cameroon. Open this link to confirm your email address:',
+          link,
+          '',
+          `The link works once and expires in ${hours} hours.`,
+          'If you did not create an account, ignore this email.',
+        ].join('\n'),
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: #333;">${escapeHtml(greeting)}</h2>
+            <p style="color: #555;">Thanks for signing up to UniGuide Cameroon. Click the button below to confirm your email address:</p>
+            <div style="margin: 30px 0;">
+              <a href="${escapeHtml(link)}" style="background-color: #1e3a8a; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">Confirm my email</a>
+            </div>
+            <p style="color: #777; font-size: 14px;">Or copy this link into your browser:<br><a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
+            <p style="color: #777; font-size: 14px;">The link works once and expires in <strong>${hours} hours</strong>.</p>
+            <p style="color: #777; font-size: 14px;">If you did not create an account, ignore this email.</p>
+          </div>
+        `,
+      });
+      console.log(`[mailer] Email verification email sent to ${to} (${info.messageId})`);
+    },
   };
 }
 

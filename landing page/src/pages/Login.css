@@ -251,3 +251,32 @@ a.submit-button {
     box-shadow: none;
   }
 }
+
+/* After sign up: no form, just what to do next */
+.check-email h1 {
+  margin-bottom: 14px;
+}
+
+.check-email .form-intro {
+  margin-bottom: 22px;
+  line-height: 1.6;
+}
+
+.check-email .submit-button {
+  width: 100%;
+}
+
+.submit-button.secondary {
+  color: var(--navy);
+  background: #fff;
+  border: 1px solid var(--border);
+}
+
+.submit-button.secondary:hover:not(:disabled) {
+  background: var(--blue-soft);
+}
+
+.submit-button.secondary .spinner {
+  border-color: #1e3a8a33;
+  border-top-color: var(--navy);
+}

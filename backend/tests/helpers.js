@@ -54,6 +54,7 @@ async function createAdmin({ password = DEFAULT_PASSWORD, ...fields } = {}) {
     name: 'Test Admin',
     email: 'admin@uniguide.cm',
     emailVerified: true,
+    role: 'admin',
     password: await hashPassword(password),
     ...fields,
   });

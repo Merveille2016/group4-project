@@ -88,3 +88,65 @@ test('a visit has its full timeline', async () => {
   expect(await journeys.visit('session-missing')).toBeNull();
   expect(await journeys.visit('bad id!')).toBeNull();
 });
+
+test('skip moves on to the next batch of visits', async () => {
+  await seed();
+  const all = await journeys.visits(range, { filter: 'all' });
+  const rest = await journeys.visits(range, { filter: 'all', skip: 2 });
+  expect(rest.total).toBe(4);
+  expect(rest.visits.map((v) => v.sessionId)).toEqual(all.visits.slice(2).map((v) => v.sessionId));
+  const page = await journeys.visits(range, { filter: 'all', skip: 1, limit: 2 });
+  expect(page.total).toBe(4);
+  expect(page.visits.map((v) => v.sessionId)).toEqual(all.visits.slice(1, 3).map((v) => v.sessionId));
+});
+
+test('lists the visits that opened a school page', async () => {
+  await seed();
+  await TrackingEvent.insertMany(['session-calm1', 'session-login'].map((sessionId) => ({
+    sessionId, visitorId: 'visitor-any', type: 'page_view', path: '/universities/ictu', ts: minutesAgo(10), durationMs: 2000, data: {},
+    expiresAt: new Date(now.getTime() + 3600000),
+  })));
+  const result = await journeys.visits(range, { school: 'ictu' });
+  // Every visit to the school, not only the ones with trouble
+  expect(result.visits.map((v) => v.sessionId).sort()).toEqual(['session-calm1', 'session-login']);
+  expect(result.visits[0].school).toEqual({ firstOpened: minutesAgo(10), views: 1 });
+  expect((await journeys.visits(range, { filter: 'all' })).visits[0]).not.toHaveProperty('school');
+  expect((await journeys.visits(range, { school: 'nowhere' })).total).toBe(0);
+});
+
+test('time spent: overall, per feature and per person', async () => {
+  await seed();
+  await TrackingEvent.create({
+    sessionId: 'session-other', visitorId: 'visitor-v2', type: 'page_view', path: '/universities/ictu',
+    ts: minutesAgo(28), durationMs: 6000, data: {}, expiresAt: new Date(now.getTime() + 3600000),
+  });
+  const result = await journeys.timeSpent(range);
+
+  // Visits: 30s, 25s, 14s and 4s; people: Jane 55s, visitor two 14s, visitor three 4s
+  expect(result.totals).toEqual({
+    visits: 4,
+    visitors: 3,
+    totalMs: 73000,
+    avgPerVisitMs: 18250,
+    medianPerVisitMs: 19500,
+    avgPerVisitorMs: 24333,
+    medianPerVisitorMs: 14000,
+  });
+  expect(result.features.map((f) => [f.id, f.totalMs, f.visitors])).toEqual([
+    ['signup', 30000, 1], ['login', 20000, 1], ['home', 17000, 3], ['schools', 6000, 1],
+  ]);
+  expect(result.features.find((f) => f.id === 'home')).toMatchObject({ visits: 3, avgPerVisitMs: 5667, avgPerVisitorMs: 5667 });
+
+  expect(result.people.total).toBe(3);
+  expect(result.people.rows[0]).toMatchObject({
+    visitorId: 'visitor-v1', person: { email: 'jane@uniguide.cm' }, totalMs: 55000, visits: 2, avgPerVisitMs: 27500, schoolMs: 0,
+  });
+  expect(result.people.rows[1]).toMatchObject({ visitorId: 'visitor-v2', totalMs: 14000, schoolMs: 6000, person: null });
+  expect((await journeys.timeSpent(range, { skip: 2 })).people.rows.map((r) => r.visitorId)).toEqual(['visitor-v3']);
+});
+
+test('one person\'s visits', async () => {
+  await seed();
+  const result = await journeys.visits(range, { visitor: 'visitor-v1' });
+  expect(result.visits.map((v) => v.sessionId).sort()).toEqual(['session-anon1', 'session-login']);
+});

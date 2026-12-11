@@ -59,6 +59,8 @@ test('duration reads like a person would say it', () => {
   expect(chat.duration(130000)).toBe('2m 10s');
   expect(chat.duration(120000)).toBe('2m');
   expect(chat.duration(3900000)).toBe('1h 5m');
+  expect(chat.duration((135 * 60 + 21) * 60000)).toBe('5d 15h');
+  expect(chat.duration(2 * 24 * 3600000)).toBe('2d');
   expect(chat.duration(null)).toBe('an unknown time');
 });
 
@@ -88,7 +90,7 @@ describe('ask', () => {
       'The login page has the most trouble: 3 failed submits across 2 visits, and 50% of those visits ended there.',
       'Next is the home page: 1 rage click across 3 visits, and 66.7% of those visits ended there.',
       'Rage clicks on button "Search" on the home page (1 visit).',
-      'Biggest drop-off is in "Find a school": only 33.3% of the 3 who got to "opened the home page" went on to "opened a school page".',
+      'The biggest drop is in "Find a school": only 33.3% of the 3 who got to "opened the home page" went on to "opened a school page".',
     ]);
   });
 

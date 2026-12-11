@@ -1,18 +1,17 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AuthError, dashboardRequest } from '../api'
-import DeleteAccount from '../components/DeleteAccount'
+import { AdminHead } from '../components/DashboardLayout'
 import FunnelPanel from '../components/FunnelPanel'
-import InsightsChat from '../components/InsightsChat'
-import TwoFactorSettings from '../components/TwoFactorSettings'
-import SchoolManager from '../components/SchoolManager'
+import InfoTip from '../components/InfoTip'
 import { useUniversities } from '../universities/UniversitiesContext'
 import programmes from '../data/programmes'
 import './Dashboard.css'
 import { firstName } from '../utils/name'
 
 function Dashboard() {
-  const { user, logout, backupCodesLeft } = useAuth()
+  const { user, logout } = useAuth()
   // Counts what visitors can see, so suspended schools are left out
   const { universities } = useUniversities()
   const totalDepartments = universities.reduce((n, u) => n + u.departments.length, 0)
@@ -44,23 +43,17 @@ function Dashboard() {
 
   return (
     <main className="dashboard">
-      <section className="dashboard-hero">
-        <p className="eyebrow light">Dashboard</p>
-        <h1>Welcome back{user.name ? `, ${firstName(user.name)}` : ''}!</h1>
-        <p className="dashboard-sub">Logged in as <strong>{user.email}</strong></p>
-      </section>
+      <AdminHead title={`Welcome back${user.name ? `, ${firstName(user.name)}` : ''}!`}>
+        Logged in as <strong>{user.email}</strong>. Pick an activity from the menu.
+      </AdminHead>
 
       <div className="dashboard-body">
-        {backupCodesLeft !== undefined && (
-          <p className="dashboard-notice" role="status">
-            You signed in with a backup code. You have {backupCodesLeft} left.
-            {backupCodesLeft < 3 && ' Create new ones below, or turn two factor authentication off and on again if you lost your phone.'}
-          </p>
-        )}
-
         <div className="dashboard-grid">
           <section className="panel">
-            <h2>Your account</h2>
+            <div className="panel-heading">
+              <h2>Your account</h2>
+              <Link to="/account">Settings →</Link>
+            </div>
             <dl className="account-list">
               <div><dt>Name</dt><dd>{user.name || <span className="muted">Not set</span>}</dd></div>
               <div><dt>Email</dt><dd>{user.email}</dd></div>
@@ -79,23 +72,27 @@ function Dashboard() {
           <section className="panel">
             <h2>Directory at a glance</h2>
             <div className="stat-grid">
-              <div><strong>{universities.length}</strong><span>Schools</span></div>
-              <div><strong>{totalDepartments}</strong><span>Departments</span></div>
-              <div><strong>{totalCourses}</strong><span>Courses</span></div>
-              <div><strong>{programmes.length}</strong><span>Fields of study</span></div>
+              <div>
+                <strong>{universities.length}</strong>
+                <span>Schools<InfoTip title="Schools">Schools in the database that visitors can see. Suspended schools are left out.</InfoTip></span>
+              </div>
+              <div>
+                <strong>{totalDepartments}</strong>
+                <span>Departments<InfoTip title="Departments">All the departments of those schools, added up.</InfoTip></span>
+              </div>
+              <div>
+                <strong>{totalCourses}</strong>
+                <span>Courses<InfoTip title="Courses">All the courses in those departments, added up.</InfoTip></span>
+              </div>
+              <div>
+                <strong>{programmes.length}</strong>
+                <span>Fields of study<InfoTip title="Fields of study">A fixed list kept in the code, like Health Sciences or Engineering. A school counts for a field when its courses match the field’s keywords.</InfoTip></span>
+              </div>
             </div>
           </section>
         </div>
 
-        <SchoolManager />
-
         <FunnelPanel />
-
-        <InsightsChat />
-
-        <TwoFactorSettings />
-
-        <DeleteAccount />
       </div>
     </main>
   )

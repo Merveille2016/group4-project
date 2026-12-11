@@ -1,6 +1,6 @@
 const express = require('express');
 const University = require('../models/University');
-const { protect } = require('../middleware/authMiddleware');
+const { protect, requireAdmin } = require('../middleware/authMiddleware');
 const { parseUniversity } = require('../services/universityInput');
 
 const NOT_FOUND = 'School not found';
@@ -12,9 +12,18 @@ const ACTIVE = { suspended: { $ne: true } };
 
 const isDuplicateKey = (err) => err?.code === 11000;
 
-// ?includeSuspended=true is for the dashboard, so it needs a login
+// Changes whenever a school is added, edited, suspended or removed, so open
+// pages can check cheaply whether their list is out of date
+async function listVersion() {
+  const [stats] = await University.aggregate([{ $group: { _id: null, count: { $sum: 1 }, last: { $max: '$updatedAt' } } }]);
+  return stats ? `${stats.count}-${stats.last?.getTime() ?? 0}` : '0-0';
+}
+
+// ?includeSuspended=true is for the dashboard, so it needs an admin
 const wantsSuspended = (req) => req.query.includeSuspended === 'true';
-const protectIfSuspended = (req, res, next) => (wantsSuspended(req) ? protect(req, res, next) : next());
+const protectIfSuspended = (req, res, next) => (wantsSuspended(req)
+  ? protect(req, res, () => requireAdmin(req, res, next))
+  : next());
 
 function createUniversitiesRouter() {
   const router = express.Router();
@@ -22,8 +31,13 @@ function createUniversitiesRouter() {
   // Public: the landing page reads the list from here
   router.get('/', protectIfSuspended, async (req, res) => {
     const filter = wantsSuspended(req) ? {} : ACTIVE;
-    const universities = await University.find(filter).sort({ createdAt: 1, _id: 1 });
-    res.json({ universities });
+    const [universities, version] = await Promise.all([University.find(filter).sort({ createdAt: 1, _id: 1 }), listVersion()]);
+    res.json({ universities, version });
+  });
+
+  // Asked every few seconds by every open page, so it only returns the version
+  router.get('/version', async (req, res) => {
+    res.json({ version: await listVersion() });
   });
 
   router.get('/:slug', protectIfSuspended, async (req, res) => {
@@ -33,7 +47,7 @@ function createUniversitiesRouter() {
     return res.json({ university });
   });
 
-  router.post('/', protect, async (req, res) => {
+  router.post('/', protect, requireAdmin, async (req, res) => {
     const { data, error } = parseUniversity(req.body);
     if (error) return res.status(400).json({ message: error });
 
@@ -47,7 +61,7 @@ function createUniversitiesRouter() {
   });
 
   // Editing keeps the suspended state: parseUniversity never sets those fields
-  router.put('/:slug', protect, async (req, res) => {
+  router.put('/:slug', protect, requireAdmin, async (req, res) => {
     const { data, error } = parseUniversity(req.body);
     if (error) return res.status(400).json({ message: error });
 
@@ -65,7 +79,7 @@ function createUniversitiesRouter() {
     }
   });
 
-  router.post('/:slug/suspend', protect, async (req, res) => {
+  router.post('/:slug/suspend', protect, requireAdmin, async (req, res) => {
     const raw = req.body?.reason;
     if (raw !== undefined && raw !== null && typeof raw !== 'string') {
       return res.status(400).json({ message: 'reason must be text' });
@@ -84,7 +98,7 @@ function createUniversitiesRouter() {
     return res.json({ university });
   });
 
-  router.post('/:slug/reactivate', protect, async (req, res) => {
+  router.post('/:slug/reactivate', protect, requireAdmin, async (req, res) => {
     const university = await University.findOne({ slug: req.params.slug });
     if (!university) return res.status(404).json({ message: NOT_FOUND });
     if (!university.suspended) return res.status(409).json({ message: `${university.short} is not suspended` });
@@ -94,7 +108,7 @@ function createUniversitiesRouter() {
     return res.json({ university });
   });
 
-  router.delete('/:slug', protect, async (req, res) => {
+  router.delete('/:slug', protect, requireAdmin, async (req, res) => {
     const university = await University.findOneAndDelete({ slug: req.params.slug });
     if (!university) return res.status(404).json({ message: NOT_FOUND });
     return res.json({ message: `${university.short} was removed` });

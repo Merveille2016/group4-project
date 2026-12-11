@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { resendVerificationRequest } from '../api'
 import { GraduationCap } from '../components/Icons'
 import './Login.css'
 import PasswordInput from '../components/PasswordInput'
 
 function Signup() {
   const { user, signup } = useAuth()
-  const navigate = useNavigate()
   const location = useLocation()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -15,6 +15,9 @@ function Signup() {
   const [confirm, setConfirm] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  // After signing up there is nothing to fill in until the email is confirmed
+  const [sentTo, setSentTo] = useState(null)
+  const [resend, setResend] = useState({ busy: false, message: '', error: '' })
 
   const from = location.state?.from || '/'
   const mismatch = confirm.length > 0 && confirm !== password
@@ -33,11 +36,56 @@ function Signup() {
     setLoading(true)
     try {
       await signup(name.trim(), email.trim(), password)
-      navigate('/login', { replace: true, state: { from, reason: 'registered' } })
+      setSentTo(email.trim())
+      setLoading(false)
+      window.scrollTo({ top: 0, behavior: 'instant' })
     } catch (err) {
       setError(err.message)
       setLoading(false)
     }
+  }
+
+  async function resendEmail() {
+    setResend({ busy: true, message: '', error: '' })
+    try {
+      const data = await resendVerificationRequest(sentTo)
+      setResend({ busy: false, message: data.message, error: '' })
+    } catch (err) {
+      setResend({ busy: false, message: '', error: err.message })
+    }
+  }
+
+  if (sentTo) {
+    return (
+      <main className="auth-page">
+        <section className="auth-card check-email" aria-labelledby="check-email-title">
+          <span className="auth-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 6h16v12H4zM4 7l8 6 8-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </span>
+          <h1 id="check-email-title">Check your email</h1>
+          <p className="form-notice" role="status">
+            Your account has been created. We sent a link to <strong>{sentTo}</strong>.
+          </p>
+          <p className="form-intro">
+            Open the link to confirm your email, then you can log in. It works for 24 hours.
+            If you can’t find the email, look in your spam or promotions folder.
+          </p>
+
+          {resend.message && <p className="form-notice" role="status">{resend.message}</p>}
+          {resend.error && <p className="form-error" role="alert">{resend.error}</p>}
+
+          <button className="submit-button secondary" type="button" onClick={resendEmail} disabled={resend.busy} aria-busy={resend.busy}>
+            {resend.busy ? <><span className="spinner" aria-hidden="true" /> Sending...</> : 'Resend the email'}
+          </button>
+
+          <p className="form-footer">
+            Already confirmed it on another device? <Link to="/login" state={{ from }}>Log in</Link>
+          </p>
+        </section>
+      </main>
+    )
   }
 
   return (

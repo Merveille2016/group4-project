@@ -4,6 +4,7 @@ import process from 'node:process'
 
 const require = createRequire(new URL('../../backend/package.json', import.meta.url))
 const mongoose = require('mongoose')
+const express = require('express')
 const { MongoMemoryServer } = require('mongodb-memory-server')
 
 const mongo = await MongoMemoryServer.create()
@@ -38,6 +39,13 @@ const app = createApp({
 // Lets the tests open the links that would have been emailed
 app.get('/e2e/reset-link', (req, res) => res.json({ link: resetLinks.get(req.query.email) || null }))
 app.get('/e2e/verify-link', (req, res) => res.json({ link: verifyLinks.get(req.query.email) || null }))
+
+// Stands in for npm run set-role, so the tests can make someone an admin
+const Admin = require('./models/Admin')
+app.post('/e2e/role', express.json(), async (req, res) => {
+  await Admin.updateOne({ email: req.body.email }, { role: req.body.role })
+  res.status(204).end()
+})
 
 const port = Number(process.env.E2E_API_PORT) || 5055
 const server = app.listen(port, () => console.log(`e2e backend on http://localhost:${port}`))

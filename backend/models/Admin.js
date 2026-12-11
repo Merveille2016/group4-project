@@ -16,7 +16,8 @@ const adminSchema = new mongoose.Schema({
   },
   // argon2id, or bcrypt for old accounts until their next login
   password: { type: String, required: true, select: false },
-  role: { type: String, enum: ['admin'], default: 'admin' },
+  // New sign ups are users; admins are promoted with npm run set-role
+  role: { type: String, enum: ['user', 'admin'], default: 'user' },
   // False until the link sent at sign up is opened
   emailVerified: { type: Boolean, default: false },
 

@@ -7,14 +7,16 @@ export const PERIODS = [
 
 export const periodLabel = (days) => PERIODS.find((p) => p.days === days)?.label || `Last ${days} days`
 
-// Same wording as the chat answers: 45s, 2m 5s, 1h 10m
+// Same wording as the chat answers: 45s, 2m 5s, 1h 10m, 5d 15h
 export function duration(ms) {
-  if (ms == null) return '–'
+  if (ms == null) return 'n/a'
   const seconds = Math.round(ms / 1000)
   if (seconds < 60) return `${seconds}s`
   const minutes = Math.floor(seconds / 60)
   if (minutes < 60) return seconds % 60 ? `${minutes}m ${seconds % 60}s` : `${minutes}m`
-  return minutes % 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${Math.floor(minutes / 60)}h`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return minutes % 60 ? `${hours}h ${minutes % 60}m` : `${hours}h`
+  return hours % 24 ? `${Math.floor(hours / 24)}d ${hours % 24}h` : `${Math.floor(hours / 24)}d`
 }
 
 export const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`
@@ -27,9 +29,24 @@ const PAGE_NAMES = {
   '/reset-password': 'Reset password',
   '/verify-email': 'Verify email',
   '/dashboard': 'Dashboard',
+  '/dashboard/insights': 'Visitor insights',
+  '/privacy': 'Privacy',
+  '/account': 'Account',
 }
 
-export const pageName = (page) => PAGE_NAMES[page] || page
+export function pageName(page) {
+  if (PAGE_NAMES[page]) return PAGE_NAMES[page]
+  if (page.startsWith('/universities/')) return 'A school page'
+  if (page.startsWith('/dashboard/insights/visits/')) return 'A visit timeline'
+  return page
+}
+
+// Two letters for the round badge next to a name, or "?" for anonymous visitors
+export function initials(person) {
+  if (!person) return '?'
+  const words = (person.name || person.email).split(/[\s@.]+/).filter(Boolean)
+  return words.slice(0, 2).map((w) => w[0].toUpperCase()).join('')
+}
 
 // "Jane Doe", or a short tag for someone who never logged in
 export const personName = (person, visitorId) => (person ? person.name || person.email : `Anonymous visitor ${visitorId.slice(-4)}`)

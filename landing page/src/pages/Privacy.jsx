@@ -63,7 +63,7 @@ function Privacy() {
           <h2 id="account-title">If you create an account</h2>
           <ul>
             <li>Your name, email address and whether you verified it.</li>
-            <li>Your password, stored only as a one-way hash, so nobody can read it, us included.</li>
+            <li>Your password, stored only as a one way hash, so nobody can read it, us included.</li>
             <li>If you turn on two factor login, its secret is stored encrypted, and your backup codes as hashes.</li>
             <li>When you last logged in, and failed login attempts, so we can lock out someone guessing your password.</li>
             <li>When you log in or ask for a password reset, your IP address and browser name are kept with that record until it expires.</li>
@@ -114,8 +114,7 @@ function Privacy() {
         <section aria-labelledby="who-title">
           <h2 id="who-title">Who can see it</h2>
           <p>
-            Visit records are shown in the UniGuide dashboard. At the moment every account on the site can open that dashboard,
-            because accounts don’t have separate roles yet; we plan to limit it to the UniGuide team. We don’t sell or share
+            Visit records are shown in the UniGuide dashboard, which only UniGuide admins can open. We don’t sell or share
             your information with anyone else.
           </p>
         </section>
@@ -128,7 +127,7 @@ function Privacy() {
               also deletes every visit record from this browser.
             </li>
             <li>
-              <strong>Delete your account:</strong> from your <Link to="/dashboard">dashboard</Link>. Your account and login records
+              <strong>Delete your account:</strong> from your <Link to="/account">account page</Link>. Your account and login records
               are removed straight away. Your visit records are no longer linked to your name or email, and go after 90 days.
             </li>
             <li>

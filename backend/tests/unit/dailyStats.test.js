@@ -76,3 +76,24 @@ test('history builds months from the summaries', async () => {
   // Thursday 15 Jan, Wednesday 10 Jun, Saturday 20 Jun
   expect(result.weekdays).toEqual([0, 0, 2, 5, 0, 4, 0]);
 });
+
+test('schoolHistory averages visitors per school a day from the summaries', async () => {
+  await DailyStat.insertMany([
+    { day: '2026-06-10', schools: [{ slug: 'ictu', title: 'ICTU', views: 5, visitors: 3 }, { slug: 'ub', title: 'UB', views: 2, visitors: 2 }] },
+    { day: '2026-09-01', schools: [{ slug: 'ictu', title: 'ICTU', views: 4, visitors: 4 }] },
+    { day: '2026-09-02', schools: [{ slug: 'nope', title: 'School not found', views: 1, visitors: 1 }] },
+  ]);
+  const result = await dailyStats.schoolHistory({ since: new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000), until: now }, { timeZone: TZ });
+
+  expect(result).toMatchObject({ visitors: null, fromSummaries: true });
+  expect(result.schools[0]).toEqual({
+    slug: 'ictu', title: 'ICTU', notFound: false, views: 9, visits: null, visitors: null, visitorDays: 7, perDay: 0, medianMs: null, totalMs: null, avgPerVisitorMs: null,
+  });
+  expect(result.schools.find((s) => s.slug === 'nope').notFound).toBe(true);
+  // 7 visitor days over a year rounds to 0; 4 of them in a 10 day range is 0.4
+  const recent = await dailyStats.schoolHistory(
+    { since: new Date('2026-08-27T12:00:00Z'), until: new Date('2026-09-06T12:00:00Z') },
+    { timeZone: TZ },
+  );
+  expect(recent.schools.find((s) => s.slug === 'ictu').perDay).toBe(0.4);
+});

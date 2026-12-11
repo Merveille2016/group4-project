@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AuthError, askInsightsRequest, insightQuestionsRequest } from '../api'
 import { PERIODS, periodLabel } from '../utils/insights'
 
-const WELCOME = {
-  from: 'bot',
-  lines: ['Ask me how visitors use the site: where they get stuck, how long they stay on each page, how the login and sign up flows are going. Pick a question below or type your own.'],
-}
+// Questions shown before "More questions" is opened
+const FIRST_QUESTIONS = 6
 
 function InsightsChat() {
   const { logout } = useAuth()
-  const [questions, setQuestions] = useState([])
-  const [messages, setMessages] = useState([WELCOME])
+  // null until the suggested questions have loaded
+  const [questions, setQuestions] = useState(null)
+  const [messages, setMessages] = useState([])
+  const [showAll, setShowAll] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef(null)
   const [draft, setDraft] = useState('')
   const [days, setDays] = useState(7)
   const [loading, setLoading] = useState(false)
@@ -22,9 +23,27 @@ function InsightsChat() {
     let cancelled = false
     insightQuestionsRequest()
       .then((data) => { if (!cancelled) setQuestions(data.questions) })
-      .catch((err) => { if (!cancelled && err instanceof AuthError) logout('expired') })
+      .catch((err) => {
+        if (cancelled) return
+        if (err instanceof AuthError) logout('expired')
+        else setQuestions([])
+      })
     return () => { cancelled = true }
   }, [logout])
+
+  // The questions dropdown closes on a click elsewhere or Escape
+  useEffect(() => {
+    if (!menuOpen) return undefined
+    const close = (event) => {
+      if (event.type === 'keydown' ? event.key === 'Escape' : !menuRef.current?.contains(event.target)) setMenuOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [menuOpen])
 
   // Keep the newest message in view without scrolling the whole page
   useEffect(() => {
@@ -60,51 +79,103 @@ function InsightsChat() {
     ask({ question })
   }
 
+  const started = messages.length > 0
+  const shown = questions && (started || showAll ? questions : questions.slice(0, FIRST_QUESTIONS))
+
   return (
     <section className="panel insights-chat" aria-labelledby="insights-title">
       <div className="panel-heading">
-        <h2 id="insights-title">Visitor insights</h2>
-        <div className="insights-tools">
-          <Link to="/dashboard/insights">See charts →</Link>
-          <label className="period-select">
-            <span className="visually-hidden">Period</span>
-            <select value={days} onChange={(e) => setDays(Number(e.target.value))} disabled={loading}>
-              {PERIODS.map((p) => <option key={p.days} value={p.days}>{p.label}</option>)}
-            </select>
-          </label>
+        <div>
+          <h2 id="insights-title">Ask about your visitors</h2>
+          <p className="panel-sub">Plain answers from what visitors did on the site: where they get stuck, what they search for, how sign up and login are going.</p>
         </div>
+        <label className="period-select">
+          <span className="visually-hidden">Period</span>
+          <select value={days} onChange={(e) => setDays(Number(e.target.value))} disabled={loading}>
+            {PERIODS.map((p) => <option key={p.days} value={p.days}>{p.label}</option>)}
+          </select>
+        </label>
       </div>
 
-      <div className="chat-log" ref={logRef} role="log" aria-live="polite">
-        {messages.map((message, i) => (
-          <div key={i} className={`chat-message ${message.from}${message.error ? ' error' : ''}`}>
-            {message.lines.map((line, j) => <p key={j}>{line}</p>)}
-          </div>
-        ))}
-        {loading && <div className="chat-message bot pending"><span className="spinner" aria-hidden="true" /> Looking at the data...</div>}
-      </div>
+      {started && (
+        <div className="chat-log" ref={logRef} role="log" aria-live="polite">
+          {messages.map((message, i) => (
+            <div key={i} className={`chat-message ${message.from}${message.error ? ' error' : ''}`}>
+              {message.lines.map((line, j) => <p key={j}>{line}</p>)}
+            </div>
+          ))}
+          {loading && <div className="chat-message bot pending"><span className="spinner" aria-hidden="true" /> Looking at the data...</div>}
+        </div>
+      )}
 
-      {questions.length > 0 && (
+      {questions === null && <p className="chat-suggestions-loading" aria-busy="true">Loading questions...</p>}
+      {!started && shown?.length > 0 && (
         <div className="chat-suggestions">
-          {questions.map((q) => (
+          {shown.map((q) => (
             <button type="button" key={q.id} onClick={() => ask({ intent: q.id, label: q.label })} disabled={loading}>
               {q.label}
             </button>
           ))}
+          {questions.length > FIRST_QUESTIONS && (
+            <button type="button" className="chat-more" aria-expanded={showAll} onClick={() => setShowAll((all) => !all)}>
+              {showAll ? 'Show fewer' : `More questions (${questions.length - FIRST_QUESTIONS})`}
+            </button>
+          )}
         </div>
       )}
 
-      <form className="chat-form" onSubmit={handleSubmit}>
-        <input
-          aria-label="Ask about visitors"
-          placeholder="e.g. Where do people leave the site in the last 30 days?"
-          maxLength={300}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          disabled={loading}
-        />
-        <button type="submit" className="primary-button" disabled={loading || !draft.trim()}>Ask</button>
-      </form>
+      <div className="chat-bar">
+        <form className="chat-form" onSubmit={handleSubmit}>
+          <input
+            aria-label="Ask about visitors"
+            placeholder="Ask about your visitors"
+            maxLength={300}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            disabled={loading}
+          />
+          <button type="submit" className="chat-send" aria-label="Ask" disabled={loading || !draft.trim()}>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </form>
+
+        {started && questions?.length > 0 && (
+          <div className="chat-menu" ref={menuRef}>
+            <button
+              type="button"
+              className="chat-menu-toggle"
+              aria-expanded={menuOpen}
+              aria-controls="chat-questions"
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              Suggested questions
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            {menuOpen && (
+              <ul className="chat-menu-list" id="chat-questions">
+                {questions.map((q) => (
+                  <li key={q.id}>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => {
+                        setMenuOpen(false)
+                        ask({ intent: q.id, label: q.label })
+                      }}
+                    >
+                      {q.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   )
 }

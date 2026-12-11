@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { duration, plural, reachedFilter, stoppedFilter } from '../utils/insights'
+import InfoTip, { TipExample } from './InfoTip'
 import '../pages/Insights.css'
 
 const FINISHED = '#008300'
@@ -116,7 +117,13 @@ function FunnelChart({ funnels, onShow, action }) {
   return (
     <section className="panel funnel-panel" aria-labelledby="funnel-title">
       <div className="panel-heading">
-        <h2 id="funnel-title">Who made it through</h2>
+        <h2 id="funnel-title">
+          Who made it through
+          <InfoTip title="Who made it through">
+            The steps of a flow, in order. The % is how many from the step before made this one; “later” is the typical time between them. Every slice of the ring is where people ended up.
+            <TipExample>10 opened login, 8 submitted = 80%</TipExample>
+          </InfoTip>
+        </h2>
         {action}
       </div>
       <div className="funnel-picker" role="group" aria-label="Flow">
@@ -143,14 +150,12 @@ function FunnelChart({ funnels, onShow, action }) {
                 const lost = lostAt(i)
                 return (
                   <li key={step.name}>
-                    <div className="funnel-label">
-                      <span>{step.name}</span>
-                      <span>
-                        {plural(step.count, unit, units)}
-                        {i > 0 && ` · ${step.ofPrevious}%`}
-                        {step.medianMsFromPrevious != null && ` · ${duration(step.medianMsFromPrevious)} later`}
-                      </span>
-                    </div>
+                    <span className="funnel-step-name">{step.name}</span>
+                    <span className="funnel-step-count">
+                      <strong>{step.count}</strong>
+                      {i > 0 && <span> {step.ofPrevious}%</span>}
+                      {step.medianMsFromPrevious != null && <small>{duration(step.medianMsFromPrevious)} later</small>}
+                    </span>
                     <div className="funnel-track">
                       {step.count > 0 && (
                         <button
@@ -175,7 +180,7 @@ function FunnelChart({ funnels, onShow, action }) {
                     </div>
                     {lost > 0 && (
                       <button type="button" className="funnel-lost" onClick={() => onShow(stoppedFilter(funnel, i))}>
-                        {plural(lost, unit, units)} stopped here – see who →
+                        {plural(lost, unit, units)} stopped here, see who →
                       </button>
                     )}
                   </li>
@@ -185,6 +190,33 @@ function FunnelChart({ funnels, onShow, action }) {
           </div>
         </>
       )}
+    </section>
+  )
+}
+
+// Same shape as the chart, shown while its numbers load
+export function FunnelSkeleton({ action }) {
+  return (
+    <section className="panel funnel-panel" aria-labelledby="funnel-title" aria-busy="true">
+      <div className="panel-heading">
+        <h2 id="funnel-title">Who made it through</h2>
+        {action}
+      </div>
+      <div className="funnel-picker" aria-hidden="true">
+        {[96, 140, 64, 76, 128].map((width) => <span key={width} className="skeleton skeleton-pill" style={{ width }} />)}
+      </div>
+      <p className="funnel-summary funnel-loading">Loading the chart...</p>
+      <div className="funnel-body" aria-hidden="true">
+        <div className="skeleton-ring" />
+        <div className="funnel-steps">
+          {[0, 1, 2].map((i) => (
+            <div key={i}>
+              <span className="skeleton skeleton-line" />
+              <span className="skeleton skeleton-bar" />
+            </div>
+          ))}
+        </div>
+      </div>
     </section>
   )
 }

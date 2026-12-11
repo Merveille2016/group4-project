@@ -1,8 +1,12 @@
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { GraduationCap } from './Icons'
 import { openConsentSettings } from '../tracking/consent'
 
 function Footer() {
+  // The dashboard has its own fixed menu down the side, so it goes without the site footer
+  const { pathname } = useLocation()
+  if (pathname.startsWith('/dashboard')) return null
+
   return (
     <footer className="footer">
       <div className="footer-main">

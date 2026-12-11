@@ -99,4 +99,44 @@ async function history(range, { timeZone = config.tracking.timeZone } = {}) {
   return { timeZone, bucket, fromSummaries: true, ...insights.peaks([...buckets.values()], hours, weekdays) };
 }
 
-module.exports = { statsForDay, refreshDailyStats, startDailyStats, history, localMidnight };
+// Visitors per school over a long range, from the daily summaries plus
+// today. A person counts once per day they came, so "a day" is the average
+// visitors per day; unique visitors and time per visit aren't kept.
+async function schoolHistory(range, { timeZone = config.tracking.timeZone } = {}) {
+  const clock = insights.localClock(timeZone);
+  const days = Math.max(1, Math.round((range.until - range.since) / DAY_MS));
+  const today = clock(range.until).day;
+  const stats = await DailyStat.find({ day: { $gte: clock(range.since).day, $lt: today } }).select('day schools').lean();
+  stats.push(await statsForDay(today, timeZone));
+
+  const bySchool = new Map();
+  stats.forEach((s) => s.schools.forEach((school) => {
+    const total = bySchool.get(school.slug) || { slug: school.slug, title: null, views: 0, visitorDays: 0 };
+    bySchool.set(school.slug, total);
+    total.title = school.title || total.title;
+    total.views += school.views;
+    total.visitorDays += school.visitors;
+  }));
+
+  return {
+    visitors: null,
+    fromSummaries: true,
+    schools: [...bySchool.values()]
+      .map((s) => ({
+        slug: s.slug,
+        title: s.title,
+        notFound: s.title === 'School not found',
+        views: s.views,
+        visits: null,
+        visitors: null,
+        visitorDays: s.visitorDays,
+        perDay: Math.round((s.visitorDays / days) * 10) / 10,
+        medianMs: null,
+        totalMs: null,
+        avgPerVisitorMs: null,
+      }))
+      .sort((a, b) => b.perDay - a.perDay || b.views - a.views),
+  };
+}
+
+module.exports = { statsForDay, refreshDailyStats, startDailyStats, history, schoolHistory, localMidnight };

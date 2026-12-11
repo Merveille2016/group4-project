@@ -62,6 +62,19 @@ describe('changes need a login', () => {
   });
 });
 
+describe('changes need an admin', () => {
+  test('a regular user cannot change schools or see suspended ones', async () => {
+    const { agent } = buildApp();
+    const user = await createAdmin({ email: 'student@uniguide.cm', role: 'user' });
+    await agent.post('/api/auth/login').send({ email: user.email, password: DEFAULT_PASSWORD }).expect(200);
+
+    await agent.post('/api/universities').send({ short: 'NEW', name: 'New School' }).expect(403);
+    await agent.get('/api/universities?includeSuspended=true').expect(403);
+    // Everyone can still read the public list
+    await agent.get('/api/universities').expect(200);
+  });
+});
+
 describe('POST /api/universities', () => {
   test('creates a school, makes the slug from the short name and drops blank courses', async () => {
     const { agent } = await loggedInAgent();
@@ -198,5 +211,27 @@ describe('004-universities migration', () => {
     await University.deleteOne({ slug: seed[0].slug });
     await migration.up(db);
     expect(await University.countDocuments()).toBe(seed.length - 1);
+  });
+});
+
+describe('GET /api/universities/version', () => {
+  test('changes whenever the list changes, and comes with the list', async () => {
+    const { app, agent } = await loggedInAgent();
+    const version = async () => (await request(app).get('/api/universities/version').expect(200)).body.version;
+
+    const start = await version();
+    expect((await request(app).get('/api/universities').expect(200)).body.version).toBe(start);
+
+    await agent.post('/api/universities').send(school()).expect(201);
+    const added = await version();
+    expect(added).not.toBe(start);
+    expect(await version()).toBe(added);
+
+    await agent.post(`/api/universities/${school().short.toLowerCase()}/suspend`).send({}).expect(200);
+    const suspended = await version();
+    expect(suspended).not.toBe(added);
+
+    await agent.delete(`/api/universities/${school().short.toLowerCase()}`).expect(200);
+    expect(await version()).not.toBe(suspended);
   });
 });
